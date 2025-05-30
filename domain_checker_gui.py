@@ -7,7 +7,8 @@
 # Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
 
 import customtkinter
-from backend_logic import check_domain, send_email # Added send_email
+from backend_logic import check_domain, send_email
+from config_utils import load_config, save_config # Added config utils import
 import threading
 import queue # For thread-safe communication
 
@@ -15,17 +16,62 @@ import queue # For thread-safe communication
 customtkinter.set_appearance_mode("dark")
 customtkinter.set_default_color_theme("dark-blue") # Or "blue"
 
+# --- Custom Font Definition (with fallback) ---
+try:
+    # Attempt to use Poppins Light
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
+except Exception as e:
+    print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+    # Fallback to a common sans-serif font
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
+
 # Create the main application window
 app = customtkinter.CTk()
 
 # Set window title
 app.title("Domain Checker")
 
-# Set window initial size
-app.geometry("800x600")
+# Set window initial size - Adjusted for two-column layout
+app.geometry("1200x700")
 
 # Configure the main window's foreground color (background for CTk)
 app.configure(fg_color="#000000")
+
+# --- Load Configuration ---
+config_data = load_config()
+registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')] # Added check for name key
+if not registrar_names: registrar_names = ["Default Mock"] # Ensure not empty
+# Ensure num_domains_presets has 'label' and 'value' and provide a safe default
+num_domains_presets_raw = config_data.get('num_domains_presets', [])
+num_domains_presets_labels = [
+    p['label'] for p in num_domains_presets_raw
+    if isinstance(p, dict) and 'label' in p and 'value' in p
+]
+if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Safe default
+
+default_num_domains_limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == config_data.get('user_preferences', {}).get('default_num_domains_preset_label')), None)
+if default_num_domains_limit_obj:
+    default_num_domains_value = str(default_num_domains_limit_obj.get('value', 10))
+else: # Fallback if preset label not found or structure is wrong
+    default_num_domains_value = str(config_data.get('user_preferences', {}).get('default_num_domains_limit', 10))
+
+
+# --- Main Title ---
+title_label = customtkinter.CTkLabel(
+    master=app,
+    text="DotcomTrace",
+    font=("Arial", 28, "bold"), # Increased size
+    text_color="#ff4f00" # Orange
+)
+title_label.pack(pady=(10, 20))
+
+# --- Main Layout Frames ---
+left_frame = customtkinter.CTkFrame(app, fg_color="transparent")
+left_frame.pack(side="left", fill="y", padx=(20,10), pady=20) # Adjusted padx for left
+
+right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
+right_frame.pack(side="right", fill="both", expand=True, padx=(10, 20), pady=20) # Adjusted padx for right
+
 
 # --- Global variables for GUI elements (already defined later, just for reference) ---
 # entry_keywords, entry_tlds, entry_suffixes
@@ -62,16 +108,26 @@ def domain_check_thread_target(keywords_str, tlds_str, suffixes_str, results_que
     Gets domains from backend_logic and puts them in the queue.
     """
     try:
+        # Get and validate max_results from the entry field
+        max_results_str = entry_max_results.get().strip()
+        try:
+            max_to_find = int(max_results_str)
+            if max_to_find < 0: # Treat negative as no limit
+                max_to_find = 0
+        except ValueError:
+            max_to_find = 0 # Default to no limit if input is not a valid integer
+            results_queue.put(("info", f"Warning: Invalid 'Max Results' value '{max_results_str}'. Finding all available."))
+
         keywords = [kw.strip() for kw in keywords_str.split(',') if kw.strip()]
-        if not keywords:
+        if not keywords: # This check is also in start_domain_checks_command, but good for robustness
             results_queue.put(("info", "Please enter at least one base keyword."))
             results_queue.put(None) # Sentinel
             return
 
         for keyword in keywords:
-            results_queue.put(("info", f"--- Checking keyword: {keyword} ---"))
+            results_queue.put(("info", f"--- Checking keyword: {keyword} (Max available to find: {max_to_find if max_to_find > 0 else 'All'}) ---"))
             # The check_domain from backend_logic is a generator
-            for domain, available, status in check_domain(keyword, tlds_str, suffixes_str):
+            for domain, available, status in check_domain(keyword, tlds_str, suffixes_str, max_to_find):
                 results_queue.put(("result", (domain, available, status)))
             results_queue.put(("info", f"--- Finished checking for keyword: {keyword} ---"))
         results_queue.put(("info", "--- All checks complete ---"))
@@ -180,129 +236,204 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
         results_queue.put(("email_process_complete", None))
 
 
-# --- Input Fields and Labels ---
+# --- Input Fields and Labels (now in left_frame) ---
 
 # Label and Entry for Base Keyword(s)
 label_keywords = customtkinter.CTkLabel(
-    master=app,
+    master=left_frame, # Changed master
     text="Base Keyword(s):",
     text_color="#FFFFFF"
 )
-label_keywords.pack(pady=(20, 5), padx=20, fill='x', anchor='w') # Added anchor
+label_keywords.pack(pady=(0, 5), padx=0, fill='x', anchor='w') # Adjusted padding
 
 entry_keywords = customtkinter.CTkEntry(
-    master=app,
+    master=left_frame, # Changed master
     placeholder_text="Enter keyword(s) here, e.g., myawesomesite",
     text_color="#FFFFFF",
     border_color="#ff4f00", # Orange
     fg_color="#2B2B2B",    # Dark Gray
-    border_width=2
+    border_width=2,
+    width=120 # Added width
 )
-entry_keywords.pack(pady=5, padx=20, fill='x')
+entry_keywords.pack(pady=5, padx=0, fill='x') # Adjusted padding
 
 # Label and Entry for TLDs
 label_tlds = customtkinter.CTkLabel(
-    master=app,
+    master=left_frame, # Changed master
     text="TLDs (e.g., com,net,org):",
     text_color="#FFFFFF"
 )
-label_tlds.pack(pady=(20, 5), padx=20, fill='x', anchor='w') # Added anchor
+label_tlds.pack(pady=(10, 5), padx=0, fill='x', anchor='w') # Adjusted padding
 
 entry_tlds = customtkinter.CTkEntry(
-    master=app,
+    master=left_frame, # Changed master
     placeholder_text="com,net,org,io",
     text_color="#FFFFFF",
     border_color="#ff4f00", # Orange
     fg_color="#2B2B2B",    # Dark Gray
-    border_width=2
+    border_width=2,
+    width=280 # Added width
 )
-entry_tlds.pack(pady=5, padx=20, fill='x')
+entry_tlds.pack(pady=5, padx=0, fill='x') # Adjusted padding
 
 # Label and Entry for Suffixes
 label_suffixes = customtkinter.CTkLabel(
-    master=app,
+    master=left_frame, # Changed master
     text="Suffixes (e.g., -pro,-tech):",
     text_color="#FFFFFF"
 )
-label_suffixes.pack(pady=(20, 5), padx=20, fill='x', anchor='w') # Added anchor
+label_suffixes.pack(pady=(10, 5), padx=0, fill='x', anchor='w') # Adjusted padding
 
 entry_suffixes = customtkinter.CTkEntry(
-    master=app,
+    master=left_frame, # Changed master
     placeholder_text="-pro,-app,-store (optional)",
     text_color="#FFFFFF",
     border_color="#ff4f00", # Orange
     fg_color="#2B2B2B",    # Dark Gray
-    border_width=2
+    border_width=2,
+    width=120 # Added width
 )
-entry_suffixes.pack(pady=5, padx=20, fill='x')
+entry_suffixes.pack(pady=5, padx=0, fill='x') # Adjusted padding
 
-# --- Email Notification UI Elements ---
+# --- Email Notification UI Elements (now in left_frame) ---
 email_notify_checkbox = customtkinter.CTkCheckBox(
-    master=app,
+    master=left_frame, # Changed master
     text="Send Email Notification of Results",
     text_color="#FFFFFF",
-    # variable=email_notify_var # If using CTkinter variable
 )
-email_notify_checkbox.pack(pady=(15, 5), padx=20, anchor='w')
+email_notify_checkbox.pack(pady=(15, 5), padx=0, anchor='w') # Adjusted padding
 
 sender_email_label = customtkinter.CTkLabel(
-    master=app,
+    master=left_frame, # Changed master
     text="Your Email (for sending notification):",
     text_color="#FFFFFF"
 )
-sender_email_label.pack(pady=(5,0), padx=20, anchor='w')
+sender_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
 sender_email_entry = customtkinter.CTkEntry(
-    master=app,
+    master=left_frame, # Changed master
     placeholder_text="your_email@example.com",
     text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
-    border_width=2
+    border_width=2,
+    width=320 # Added width
 )
-sender_email_entry.pack(pady=5, padx=20, fill='x')
+sender_email_entry.pack(pady=5, padx=0, fill='x') # Adjusted padding
 
 recipient_email_label = customtkinter.CTkLabel(
-    master=app,
+    master=left_frame, # Changed master
     text="Recipient Email (who to send results to):",
     text_color="#FFFFFF"
 )
-recipient_email_label.pack(pady=(5,0), padx=20, anchor='w')
+recipient_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
 recipient_email_entry = customtkinter.CTkEntry(
-    master=app,
+    master=left_frame, # Changed master
     placeholder_text="recipient_email@example.com",
     text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
-    border_width=2
+    border_width=2,
+    width=320 # Added width
 )
-recipient_email_entry.pack(pady=(5, 20), padx=20, fill='x') # Added more bottom padding
+recipient_email_entry.pack(pady=(5, 10), padx=0, fill='x') # Adjusted padding
 
-# --- Control Buttons ---
+# --- Number of Domains to Return ---
+label_max_results = customtkinter.CTkLabel(
+    master=left_frame,
+    text="Max Results (0 for all):",
+    text_color="#FFFFFF"
+)
+label_max_results.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
+
+entry_max_results = customtkinter.CTkEntry(
+    master=left_frame,
+    placeholder_text="e.g., 10",
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    border_width=2,
+    width=120
+)
+entry_max_results.insert(0, default_num_domains_value)
+entry_max_results.pack(pady=5, padx=0, fill='x')
+
+# --- Domain Registrar Dropdown ---
+label_registrar = customtkinter.CTkLabel(
+    master=left_frame,
+    text="Select Registrar API (Mock):", # Clarified it's mock
+    text_color="#FFFFFF"
+)
+label_registrar.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
+
+combobox_registrar = customtkinter.CTkComboBox(
+    master=left_frame,
+    values=registrar_names, # Already has a fallback if empty
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    dropdown_fg_color="#2B2B2B",
+    dropdown_hover_color="#ff4f00",
+    dropdown_text_color="#FFFFFF",
+    button_color="#ff4f00",
+    button_hover_color="#CC3F00",
+    width=280
+)
+# Set default value for combobox
+default_registrar_name = registrar_names[0] # Uses the first from list or "Default Mock"
+selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r.get('name') == default_registrar_name), None)
+if selected_registrar_obj:
+    combobox_registrar.set(selected_registrar_obj['name'])
+else: # Should not happen if registrar_names is populated correctly
+    combobox_registrar.set(registrar_names[0])
+combobox_registrar.pack(pady=5, padx=0, fill='x')
+
+
+# Placeholder for further inputs if any (e.g. TLDs presets dropdown)
+# Placeholder for Registrar specific API key input (if needed in future)
+
+
+# --- Control Buttons (now in left_frame) ---
 button_start = customtkinter.CTkButton(
-    master=app,
+    master=left_frame, # Changed master
     text="Start Checking",
     fg_color="#ff4f00",  # Orange
     text_color="#FFFFFF",
     hover_color="#CC3F00", # Darker Orange
-    command=start_domain_checks_command # Command added
+    command=start_domain_checks_command,
+    font=("Arial", 12) # Added font
 )
-button_start.pack(pady=10, padx=20, fill='x')
+button_start.pack(pady=6, padx=0, fill='x') # Adjusted padding
 
 button_stop = customtkinter.CTkButton(
-    master=app,
+    master=left_frame, # Changed master
     text="Stop Checking",
     fg_color="#ff0000",  # Red
     text_color="#FFFFFF",
     hover_color="#CC0000", # Darker Red
-    command=stop_domain_checks_command # Command added
+    command=stop_domain_checks_command,
+    font=("Arial", 12) # Added font
 )
-button_stop.pack(pady=10, padx=20, fill='x')
+button_stop.pack(pady=6, padx=0, fill='x') # Adjusted padding
 
-# --- Output Area ---
+# Placeholder for Settings and Help buttons (in left_frame)
+
+# --- Powered By Label (at the bottom of left_frame) ---
+powered_by_label = customtkinter.CTkLabel(
+    master=left_frame,
+    text="Powered By MaximiseAI",
+    font=powered_by_font,
+    text_color="#ff4f00"  # Orange
+)
+# Pack to the bottom, after a flexible space if other elements are packed with expand=True above it.
+# For now, direct pack to bottom. If left_frame grows, it stays at bottom.
+powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
+
+
+# --- Output Area (now in right_frame) ---
 output_textbox = customtkinter.CTkTextbox(
-    master=app,
+    master=right_frame, # Changed master
     text_color="#FFFFFF",
-    fg_color="#1c1c1c", # Dark Gray, distinct from window
+    fg_color="#1c1c1c",
     border_width=2, # Give it a slight border
     border_color="#333333" # Slightly lighter gray for border
 )

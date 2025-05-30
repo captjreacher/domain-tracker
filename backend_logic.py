@@ -33,14 +33,17 @@ def is_domain_available(domain_name):
     else:
         return (False, f"Failed: HTTP {response.status_code}")
 
-def check_domain(base_keyword, tlds_str, suffixes_str):
+def check_domain(base_keyword, tlds_str, suffixes_str, max_available_to_find=0):
     """
     Generates domain variations and checks their availability.
     Yields tuples: (variation, available, status_msg).
+    Stops if max_available_to_find (for available domains) is reached for the keyword.
+    A value of 0 or less for max_available_to_find means no limit.
     """
     if not base_keyword:
         return
 
+    available_found_count = 0
     tlds = [tld.strip() for tld in tlds_str.split(',') if tld.strip()]
     if not tlds:
         tlds = ["com", "net", "org"]
@@ -53,19 +56,37 @@ def check_domain(base_keyword, tlds_str, suffixes_str):
         elif s:
             suffixes.append(s)
 
-    base_tld_variations = []
-    for tld in tlds:
-        full_name = f"{base_keyword}.{tld}"
-        base_tld_variations.append(full_name)
-        is_avail, status_msg = is_domain_available(full_name)
-        yield (full_name, is_avail, status_msg)
+    base_tld_variations = [] # To store base .tld variations to append suffixes to them
 
+    # First pass: TLDs only
+    for tld in tlds:
+        current_domain_to_check = f"{base_keyword}.{tld}"
+        base_tld_variations.append(current_domain_to_check) # Store for suffix pass
+
+        is_avail, status_msg = is_domain_available(current_domain_to_check)
+        if is_avail:
+            available_found_count += 1
+            yield (current_domain_to_check, True, status_msg)
+            if max_available_to_find > 0 and available_found_count >= max_available_to_find:
+                # print(f"DEBUG: Reached max available ({max_available_to_find}) for {base_keyword} after TLD check.")
+                return # Stop processing for this base_keyword
+        else:
+            yield (current_domain_to_check, False, status_msg)
+
+    # Second pass: Suffixes (applied to each base_tld_variation)
     for base_tld_name in base_tld_variations:
         for suffix in suffixes:
-            if suffix:
-                suffixed_domain = f"{base_tld_name}{suffix}"
-                is_avail, status_msg = is_domain_available(suffixed_domain)
-                yield (suffixed_domain, is_avail, status_msg)
+            if suffix: # Ensure suffix is not empty
+                current_domain_to_check = f"{base_tld_name}{suffix}"
+                is_avail, status_msg = is_domain_available(current_domain_to_check)
+                if is_avail:
+                    available_found_count += 1
+                    yield (current_domain_to_check, True, status_msg)
+                    if max_available_to_find > 0 and available_found_count >= max_available_to_find:
+                        # print(f"DEBUG: Reached max available ({max_available_to_find}) for {base_keyword} after suffix check.")
+                        return # Stop processing for this base_keyword
+                else:
+                    yield (current_domain_to_check, False, status_msg)
 
 def send_email(sender_email_addr, sender_password, recipient_email_addr,
                subject, body, smtp_server_host, smtp_server_port=465):
