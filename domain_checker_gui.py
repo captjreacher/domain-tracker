@@ -16,10 +16,14 @@ import queue # For thread-safe communication
 customtkinter.set_appearance_mode("dark")
 customtkinter.set_default_color_theme("dark-blue") # Or "blue"
 
+feat/domain-checker-gui
 # Create the main application window
 app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) --- MOVED HERE ---
+=======
+# --- Custom Font Definition (with fallback) ---
+main
 try:
     # Attempt to use Poppins Light
     powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
@@ -28,6 +32,12 @@ except Exception as e:
     # Fallback to a common sans-serif font
     powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
 
+feat/domain-checker-gui
+=======
+# Create the main application window
+app = customtkinter.CTk()
+
+main
 # Set window title
 app.title("Domain Checker")
 
