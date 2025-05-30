@@ -1,4 +1,4 @@
-# Domain Checker GUI using CustomTkinter
+# # Domain Checker GUI using CustomTkinter
 # To run this, you need to install customtkinter: pip install customtkinter
 
 # For creating a standalone executable, you can use PyInstaller:
@@ -16,13 +16,10 @@ import queue # For thread-safe communication
 customtkinter.set_appearance_mode("dark")
 customtkinter.set_default_color_theme("dark-blue") # Or "blue"
 
-feat/domain-checker-gui
 # Create the main application window
 app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) --- MOVED HERE ---
-# --- Custom Font Definition (with fallback) ---
-main
 try:
     # Attempt to use Poppins Light
     powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
@@ -31,12 +28,6 @@ except Exception as e:
     # Fallback to a common sans-serif font
     powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
 
-feat/domain-checker-gui
-=======
-# Create the main application window
-app = customtkinter.CTk()
-
-main
 # Set window title
 app.title("Domain Checker")
 
@@ -53,7 +44,7 @@ if not registrar_names: registrar_names = ["Default Mock"] # Ensure not empty
 # Ensure num_domains_presets has 'label' and 'value' and provide a safe default
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
 num_domains_presets_labels = [
-    p['label'] for p in num_domains_presets_raw
+    p['label'] for p in num_domains_presets_raw 
     if isinstance(p, dict) and 'label' in p and 'value' in p
 ]
 if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Safe default
@@ -92,7 +83,7 @@ right_frame.pack(side="right", fill="both", expand=True, padx=(10, 20), pady=20)
 def display_formatted_result(domain_name, is_available, status_msg):
     """Displays a single domain check result in the textbox with appropriate color."""
     output_textbox.configure(state="normal")
-
+    
     tag_name = ""
     if is_available:
         tag_name = "available_domain"
@@ -105,7 +96,7 @@ def display_formatted_result(domain_name, is_available, status_msg):
         else: # Assuming "Taken" or other non-available states
             tag_name = "unavailable_domain"
             color = "#E74C3C"  # Red
-
+            
     output_textbox.tag_config(tag_name, foreground=color)
     output_textbox.insert("end", f"{domain_name}: {status_msg}\n", tag_name)
     output_textbox.see("end") # Scroll to the latest result
@@ -164,7 +155,7 @@ def process_results_queue(results_queue):
         elif item_type == "result":
             domain, available, status = data
             display_formatted_result(domain, available, status)
-
+        
         # Schedule the next check of the queue
         app.after(100, process_results_queue, results_queue)
     except queue.Empty:
@@ -194,7 +185,7 @@ def start_domain_checks_command():
     if not keywords_str.strip(): # Check if empty after stripping whitespace
         output_textbox.configure(state="normal")
         # Clear previous content before showing error
-        output_textbox.delete("1.0", "end")
+        output_textbox.delete("1.0", "end") 
         output_textbox.insert("end", "Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.\n", "error_domain")
         output_textbox.configure(state="disabled")
         return
@@ -202,14 +193,14 @@ def start_domain_checks_command():
     button_start.configure(state="disabled", text="Checking...") # Disable button during check
 
     results_q = queue.Queue()
-
+    
     thread = threading.Thread(
         target=domain_check_thread_target,
         args=(keywords_str, tlds_str, suffixes_str, results_q),
         daemon=True # Allows main program to exit even if thread is running
     )
     thread.start()
-
+    
     # Start processing the queue
     app.after(100, process_results_queue, results_q)
 
@@ -361,9 +352,9 @@ entry_max_results = customtkinter.CTkEntry(
     border_color="#ff4f00",
     fg_color="#2B2B2B",
     border_width=2,
-    width=120
+    width=120 
 )
-entry_max_results.insert(0, default_num_domains_value)
+entry_max_results.insert(0, default_num_domains_value) 
 entry_max_results.pack(pady=5, padx=0, fill='x')
 
 # --- Domain Registrar Dropdown ---
@@ -377,15 +368,15 @@ label_registrar.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
 combobox_registrar = customtkinter.CTkComboBox(
     master=left_frame,
     values=registrar_names, # Already has a fallback if empty
-    text_color="#FFFFFF",
-    border_color="#ff4f00",
-    fg_color="#2B2B2B",
-    dropdown_fg_color="#2B2B2B",
-    dropdown_hover_color="#ff4f00",
-    dropdown_text_color="#FFFFFF",
-    button_color="#ff4f00",
-    button_hover_color="#CC3F00",
-    width=280
+    text_color="#FFFFFF",      
+    border_color="#ff4f00",    
+    fg_color="#2B2B2B",        
+    dropdown_fg_color="#2B2B2B", 
+    dropdown_hover_color="#ff4f00", 
+    dropdown_text_color="#FFFFFF", 
+    button_color="#ff4f00",       
+    button_hover_color="#CC3F00", 
+    width=280 
 )
 # Set default value for combobox
 default_registrar_name = registrar_names[0] # Uses the first from list or "Default Mock"
@@ -393,7 +384,7 @@ selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r
 if selected_registrar_obj:
     combobox_registrar.set(selected_registrar_obj['name'])
 else: # Should not happen if registrar_names is populated correctly
-    combobox_registrar.set(registrar_names[0])
+    combobox_registrar.set(registrar_names[0]) 
 combobox_registrar.pack(pady=5, padx=0, fill='x')
 
 
@@ -442,7 +433,7 @@ powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 output_textbox = customtkinter.CTkTextbox(
     master=right_frame, # Changed master
     text_color="#FFFFFF",
-    fg_color="#1c1c1c",
+    fg_color="#1c1c1c", 
     border_width=2, # Give it a slight border
     border_color="#333333" # Slightly lighter gray for border
 )
