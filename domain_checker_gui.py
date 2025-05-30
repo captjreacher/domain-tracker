@@ -21,7 +21,6 @@ feat/domain-checker-gui
 app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) --- MOVED HERE ---
-=======
 # --- Custom Font Definition (with fallback) ---
 main
 try:
