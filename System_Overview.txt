@@ -21,7 +21,7 @@ The core objectives of the DotcomSeekr application are:
     - Programming Language: Python
     - GUI Library: CustomTkinter
     - Key Software Modules:
-        - `domain_checker_gui.py`: Manages the user interface, event handling, and orchestrates application flow.
+        - `dotcomseekr_gui.py`: Manages the user interface, event handling, and orchestrates application flow.
         - `backend_logic.py`: Contains the core logic for domain name generation, permutation, and (mock) availability checking.
         - `config_utils.py`: Handles loading and saving application settings from/to `config.json`.
         - `config.json`: A JSON file storing application defaults, presets (e.g., for TLDs, registrars), and user-configurable data (e.g., FAQs).
