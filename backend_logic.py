@@ -37,7 +37,7 @@ def is_domain_available(domain_name):
 
 SYSTEM_MAX_VARIATIONS_PER_KEYWORD = 500 # System-level limit
 
-def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str, 
+def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice=None, config=None):
     """
     Generates domain variations based on prefixes, a base keyword, multiple suffixes, and extensions.
@@ -51,13 +51,13 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
         return
 
     parsed_prefixes = [p.strip() for p in prefixes_str.split(',') if p.strip()]
-    if not parsed_prefixes: 
+    if not parsed_prefixes:
         parsed_prefixes = [""] # Ensure at least one iteration for no prefix case
 
     parsed_suffixes = [s.strip() for s in suffixes_str.split(',') if s.strip()]
-    if not parsed_suffixes: 
+    if not parsed_suffixes:
         parsed_suffixes = [""] # Ensure at least one iteration for no suffix case
-    
+
     parsed_extensions = [ext.strip() for ext in extensions_str.split(',') if ext.strip()]
     if not parsed_extensions:
         parsed_extensions = ["com", "net", "org"] # Default extensions
@@ -73,7 +73,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
             current_name_parts.append(base_keyword)
             if suffix_part:
                 current_name_parts.append(suffix_part)
-            
+
             name_core = "".join(current_name_parts) # Assumes hyphens are part of input
 
             for ext_part in parsed_extensions:
@@ -92,21 +92,21 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
 
                 variations_checked_count += 1
-                
+
                 # Call is_domain_available, potentially passing registrar_choice and config in future
-                is_avail, status_msg = is_domain_available(domain_to_check) 
+                is_avail, status_msg = is_domain_available(domain_to_check)
                                                            # registrar_choice, config)
-                
+
                 if is_avail:
                     available_found_count += 1
                     yield (domain_to_check, True, status_msg)
                     if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                         # print(f"DEBUG: User max available ({max_available_to_find}) reached for {base_keyword}")
-                        return 
+                        return
                 else:
                     yield (domain_to_check, False, status_msg)
 
-def send_email(sender_email_addr, sender_password, recipient_email_addr, 
+def send_email(sender_email_addr, sender_password, recipient_email_addr,
                subject, body, smtp_server_host, smtp_server_port=465):
     """
     Sends an email using SMTP_SSL.
