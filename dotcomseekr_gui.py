@@ -775,7 +775,7 @@ output_textbox.tag_config("error_domain", foreground="#F39C12")
 output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
     # Log initial config load status message if any
-    if load_status_message:
+if load_status_message:
         log_message(load_status_message, "error_domain")
 
 # Start the CustomTkinter main loop
