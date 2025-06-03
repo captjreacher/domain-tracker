@@ -1,4 +1,4 @@
-# DotcomTrace
+# DotcomSeekr
 
 A desktop application to check domain name availability with various TLDs and suffixes. Features include customizable searches, settings management, and optional email notifications.
 
@@ -38,11 +38,11 @@ A desktop application to check domain name availability with various TLDs and su
 
 1.  Navigate to the project directory in your terminal:
     ```bash
-    cd path/to/dotcomtrace_project_directory
+    cd path/to/dotcomseekr_project_directory
     ```
 2.  Run the application using:
     ```bash
-    python domain_checker_gui.py
+    python dotcomseekr_gui.py
     ```
 
 ## Configuration
@@ -58,7 +58,7 @@ You can modify this file directly (with caution) or use the in-app settings pane
 
 ## Main Files
 
-*   `domain_checker_gui.py`: The main graphical user interface (GUI) application script, built with CustomTkinter.
+*   `dotcomseekr_gui.py`: The main graphical user interface (GUI) application script, built with CustomTkinter.
 *   `backend_logic.py`: Contains the core logic for generating domain variations, checking their availability (currently via mock APIs), and sending email notifications.
 *   `config.json`: Stores application settings, presets, and user preferences.
 *   `config_utils.py`: Provides helper functions for loading and saving the `config.json` file.

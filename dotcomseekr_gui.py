@@ -1,4 +1,4 @@
-# Domain Checker GUI using CustomTkinter
+# DotcomSeekr GUI using CustomTkinter
 # To run this, you need to install customtkinter: pip install customtkinter
 
 try:
@@ -12,7 +12,7 @@ except ImportError as e:
 
 # For creating a standalone executable, you can use PyInstaller:
 # pip install pyinstaller
-# pyinstaller --name DomainCheckerApp --onefile --windowed --add-data "backend_logic.py:." domain_checker_gui.py
+# pyinstaller --name DotcomSeekrApp --onefile --windowed --add-data "backend_logic.py:." dotcomseekr_gui.py
 # Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
 
 import customtkinter
@@ -46,7 +46,7 @@ is_left_panel_collapsed = False
 collapse_expand_button = None # Will be defined later
 
 # Set window title
-app.title("Domain Checker")
+app.title("DotcomSeekr")
 
 # Set window initial size - Adjusted for two-column layout
 app.geometry("1200x700")
@@ -278,27 +278,26 @@ box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
 
 # --- Settings Button in Box 1 ---
 # Moved settings button definition here to ensure it's created before it's potentially referenced.
-# This is a placeholder command, will be updated.
 settings_button = customtkinter.CTkButton(
     box1_frame,
     text="Settings",
-    command=open_settings_window, # Updated command
-    font=widget_font, # Using the global widget_font
-    fg_color="#4A4A4A", # Similar to collapse/expand button
+    command=open_settings_window,
+    font=widget_font,
+    fg_color="#4A4A4A",
     hover_color="#6A6A6A"
 )
-settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x") # Adjusted padding
+settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x")
 
 # --- Help/FAQ Button in Box 1 ---
 help_faq_button = customtkinter.CTkButton(
     box1_frame,
     text="Help/FAQ",
-    command=open_help_window, # Command to open help window
+    command=open_help_window,
     font=widget_font,
-    fg_color="#4A4A4A", # Similar style to Settings button
+    fg_color="#4A4A4A",
     hover_color="#6A6A6A"
 )
-help_faq_button.pack(pady=(5,10), padx=5, anchor="center", fill="x") # Adjusted padding
+help_faq_button.pack(pady=(5,10), padx=5, anchor="center", fill="x")
 
 
 # --- Logo Placeholder in Box 2 ---
@@ -322,7 +321,7 @@ logo_text.pack(expand=True, fill="both", padx=5, pady=5)
 
 
 box3_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box3_frame.pack(side="left", fill="both", expand=True, padx=(5,0), pady=0) # side="left" is fine for the last one if expand=True for all
+box3_frame.pack(side="left", fill="both", expand=True, padx=(5,0), pady=0)
 
 
 # --- Global variables for GUI elements (already defined later, just for reference) ---
@@ -435,7 +434,6 @@ def process_results_queue(results_queue):
             return # Stop processing queue for this cycle if thread ended/stopped.
 
         # If not None and not "stopped", then it's "info", "result", "system_limit", or "email_process_complete"
-        # item_type, data = item # Already unpacked
 
         if item_type == "info":
             if data.startswith("EMAIL_ERROR:"):
@@ -531,15 +529,12 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
     try:
         success = send_email(sender_addr, password, recipient_addr, subject, body, smtp_host, smtp_port)
         if success:
-            results_queue.put(("info", "EMAIL_SUCCESS: Email sent successfully!")) # Added prefix for easier identification
+            results_queue.put(("info", "EMAIL_SUCCESS: Email sent successfully!"))
         else:
-            # backend_logic.send_email now prints its own errors to console.
             results_queue.put(("info", "EMAIL_ERROR: Failed to send email. Please check email settings and console for detailed errors."))
     except Exception as e:
         results_queue.put(("info", f"EMAIL_ERROR: Unexpected error during email sending: {str(e)}. Check console for details."))
     finally:
-        # Signal that the email process (attempt or cancellation) is fully complete.
-        # This allows process_results_queue to know it can re-enable the start button.
         results_queue.put(("email_process_complete", None))
 
 
@@ -548,11 +543,11 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
 # --- Seek Parameters Group Frame ---
 seek_params_group_frame = customtkinter.CTkFrame(
     master=left_frame,
-    fg_color="gray17", # Slightly different from main bg to show the group
+    fg_color="gray17",
     border_width=1,
-    border_color="#ff4f00" # Orange border for the group
+    border_color="#ff4f00"
 )
-seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n') # padx=0 as left_frame handles outer padding
+seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n')
 
 seek_params_title = customtkinter.CTkLabel(
     master=seek_params_group_frame,
@@ -562,76 +557,74 @@ seek_params_title = customtkinter.CTkLabel(
 )
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 
-# Note: Existing input fields will be moved into seek_params_group_frame in the next step.
-# For now, they remain direct children of left_frame and will appear below this new group frame.
 
 # Label and Entry for Base Keyword(s)
 label_keywords = customtkinter.CTkLabel(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     text="Base Keyword(s):",
     text_color="#FFFFFF"
 )
-label_keywords.pack(pady=(0, 5), padx=10, fill='x', anchor='w') # Adjusted padding
+label_keywords.pack(pady=(0, 5), padx=10, fill='x', anchor='w')
 
 entry_keywords = customtkinter.CTkEntry(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="Enter keyword(s) here, e.g., myawesomesite",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
     border_width=2,
-    width=120 # Added width
+    width=120
 )
-entry_keywords.pack(pady=5, padx=10, fill='x') # Adjusted padding
+entry_keywords.pack(pady=5, padx=10, fill='x')
 
 # Label and Entry for TLDs
 label_tlds = customtkinter.CTkLabel(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     text="TLDs (e.g., com,net,org):",
     text_color="#FFFFFF"
 )
-label_tlds.pack(pady=(10, 5), padx=10, fill='x', anchor='w') # Adjusted padding
+label_tlds.pack(pady=(10, 5), padx=10, fill='x', anchor='w')
 
 entry_tlds = customtkinter.CTkEntry(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="com,net,org,io",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
     border_width=2,
-    width=280 # Added width
+    width=280
 )
-entry_tlds.pack(pady=5, padx=10, fill='x') # Adjusted padding
+entry_tlds.pack(pady=5, padx=10, fill='x')
 
 # Label and Entry for Suffixes
 label_suffixes = customtkinter.CTkLabel(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     text="Suffixes (e.g., -pro,-tech):",
     text_color="#FFFFFF"
 )
-label_suffixes.pack(pady=(10, 5), padx=10, fill='x', anchor='w') # Adjusted padding
+label_suffixes.pack(pady=(10, 5), padx=10, fill='x', anchor='w')
 
 entry_suffixes = customtkinter.CTkEntry(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="-pro,-app,-store (optional)",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
     border_width=2,
-    width=120 # Added width
+    width=120
 )
-entry_suffixes.pack(pady=5, padx=10, fill='x') # Adjusted padding
+entry_suffixes.pack(pady=5, padx=10, fill='x')
 
 # --- Number of Domains to Return (now in seek_params_group_frame) ---
 label_max_results = customtkinter.CTkLabel(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     text="Max Results (0 for all):",
     text_color="#FFFFFF"
 )
-label_max_results.pack(pady=(15, 5), padx=10, fill='x', anchor='w') # Adjusted padding
+label_max_results.pack(pady=(15, 5), padx=10, fill='x', anchor='w')
 
 entry_max_results = customtkinter.CTkEntry(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="e.g., 10",
     text_color="#FFFFFF",
     border_color="#ff4f00",
@@ -640,18 +633,18 @@ entry_max_results = customtkinter.CTkEntry(
     width=120
 )
 entry_max_results.insert(0, default_num_domains_value)
-entry_max_results.pack(pady=5, padx=10, fill='x') # Adjusted padding
+entry_max_results.pack(pady=5, padx=10, fill='x')
 
 # --- Domain Registrar Dropdown (now in seek_params_group_frame) ---
 label_registrar = customtkinter.CTkLabel(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     text="Select Registrar API (Mock):",
     text_color="#FFFFFF"
 )
-label_registrar.pack(pady=(15, 5), padx=10, fill='x', anchor='w') # Adjusted padding
+label_registrar.pack(pady=(15, 5), padx=10, fill='x', anchor='w')
 
 combobox_registrar = customtkinter.CTkComboBox(
-    master=seek_params_group_frame, # Changed master
+    master=seek_params_group_frame,
     values=registrar_names,
     text_color="#FFFFFF",
     border_color="#ff4f00",
@@ -663,57 +656,56 @@ combobox_registrar = customtkinter.CTkComboBox(
     button_hover_color="#CC3F00",
     width=280
 )
-# Set default value for combobox
 default_registrar_name = registrar_names[0]
 selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r.get('name') == default_registrar_name), None)
 if selected_registrar_obj:
     combobox_registrar.set(selected_registrar_obj['name'])
 else:
     combobox_registrar.set(registrar_names[0])
-combobox_registrar.pack(pady=5, padx=10, fill='x') # Adjusted padding
+combobox_registrar.pack(pady=5, padx=10, fill='x')
 
 
 # --- Email Notification UI Elements (now in left_frame, remain direct children of left_frame) ---
 email_notify_checkbox = customtkinter.CTkCheckBox(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Send Email Notification of Results",
     text_color="#FFFFFF",
 )
-email_notify_checkbox.pack(pady=(15, 5), padx=0, anchor='w') # Adjusted padding
+email_notify_checkbox.pack(pady=(15, 5), padx=0, anchor='w')
 
 sender_email_label = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Your Email (for sending notification):",
     text_color="#FFFFFF"
 )
-sender_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
+sender_email_label.pack(pady=(5,0), padx=0, anchor='w')
 sender_email_entry = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
+    master=left_frame,
     placeholder_text="your_email@example.com",
     text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
     border_width=2,
-    width=320 # Added width
+    width=320
 )
-sender_email_entry.pack(pady=5, padx=0, fill='x') # Adjusted padding
+sender_email_entry.pack(pady=5, padx=0, fill='x')
 
 recipient_email_label = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Recipient Email (who to send results to):",
     text_color="#FFFFFF"
 )
-recipient_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
+recipient_email_label.pack(pady=(5,0), padx=0, anchor='w')
 recipient_email_entry = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
+    master=left_frame,
     placeholder_text="recipient_email@example.com",
     text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
     border_width=2,
-    width=320 # Added width
+    width=320
 )
-recipient_email_entry.pack(pady=(5, 10), padx=0, fill='x') # Adjusted padding
+recipient_email_entry.pack(pady=(5, 10), padx=0, fill='x')
 
 # Placeholder for further inputs if any (e.g. TLDs presets dropdown)
 # Placeholder for Registrar specific API key input (if needed in future)
@@ -727,35 +719,35 @@ filter_available_switch = customtkinter.CTkSwitch(
     variable=filter_available_switch_var,
     onvalue=1,
     offvalue=0,
-    fg_color="#ff4f00",       # Color of the switch knob when ON (Orange)
-    progress_color="#FFA500"  # Color of the track when ON (Lighter Orange)
+    fg_color="#ff4f00",
+    progress_color="#FFA500"
 )
 filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
 
 
 # --- Control Buttons (now in left_frame) ---
 button_start = customtkinter.CTkButton(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Start Checking",
-    fg_color="#ff4f00",  # Orange
+    fg_color="#ff4f00",
     text_color="#FFFFFF",
-    hover_color="#CC3F00", # Darker Orange
+    hover_color="#CC3F00",
     command=start_domain_checks_command,
-    font=("Arial", 12) # Added font
+    font=("Arial", 12)
 )
-button_start.pack(pady=6, padx=0, fill='x') # Adjusted padding
+button_start.pack(pady=6, padx=0, fill='x')
 
 button_stop = customtkinter.CTkButton(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Stop Checking",
-    fg_color="#ff0000",  # Red
+    fg_color="#ff0000",
     text_color="#FFFFFF",
-    hover_color="#CC0000", # Darker Red
+    hover_color="#CC0000",
     command=stop_domain_checks_command,
-    font=("Arial", 12) # Added font
+    font=("Arial", 12)
 )
-button_stop.configure(state="disabled") # Initially disabled
-button_stop.pack(pady=6, padx=0, fill='x') # Adjusted padding
+button_stop.configure(state="disabled")
+button_stop.pack(pady=6, padx=0, fill='x')
 
 # Placeholder for Settings and Help buttons (in left_frame)
 
@@ -764,26 +756,22 @@ powered_by_label = customtkinter.CTkLabel(
     master=left_frame,
     text="Powered By MaximiseAI",
     font=powered_by_font,
-    text_color="#ff4f00"  # Orange
+    text_color="#ff4f00"
 )
-# Pack to the bottom, after a flexible space if other elements are packed with expand=True above it.
-# For now, direct pack to bottom. If left_frame grows, it stays at bottom.
 powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 
 
 # --- Output Area (now in top_right_frame) ---
 output_textbox = customtkinter.CTkTextbox(
-    master=top_right_frame, # New master: top_right_frame
+    master=top_right_frame,
     text_color="#FFFFFF",
     fg_color="#1c1c1c",
     border_width=2,
     border_color="#333333"
 )
-# Initial state is disabled, will be enabled by functions when inserting text
 output_textbox.configure(state="disabled")
-# Configure a default error tag for messages not otherwise tagged
-output_textbox.tag_config("error_domain", foreground="#F39C12") # Orange/Yellow for errors
-output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0) # Adjusted packing
+output_textbox.tag_config("error_domain", foreground="#F39C12")
+output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
     # Log initial config load status message if any
     if load_status_message:
