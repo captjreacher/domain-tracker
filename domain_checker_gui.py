@@ -52,7 +52,7 @@ if not registrar_names: registrar_names = ["Default Mock"] # Ensure not empty
 # Ensure num_domains_presets has 'label' and 'value' and provide a safe default
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
 num_domains_presets_labels = [
-    p['label'] for p in num_domains_presets_raw 
+    p['label'] for p in num_domains_presets_raw
     if isinstance(p, dict) and 'label' in p and 'value' in p
 ]
 if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Safe default
@@ -81,7 +81,7 @@ def log_message(message, tag=None):
     output_textbox.configure(state="disabled")
 
 def toggle_left_panel_visibility():
-    global is_left_panel_collapsed, left_frame, collapse_expand_button, toggle_button_frame 
+    global is_left_panel_collapsed, left_frame, collapse_expand_button, toggle_button_frame
 
     is_left_panel_collapsed = not is_left_panel_collapsed
 
@@ -98,7 +98,7 @@ def toggle_left_panel_visibility():
         if collapse_expand_button: # Check if button is initialized
             collapse_expand_button.configure(text="◄")
         log_message("Left panel expanded.")
-    
+
     # Placeholder for dynamic resizing of right panel elements (next step)
     # dynamic_resize_right_panel_elements(is_left_panel_collapsed)
 
@@ -107,44 +107,44 @@ def toggle_left_panel_visibility():
 # Order of packing: left_frame, then toggle_button_frame, then right_frame
 
 left_frame = customtkinter.CTkScrollableFrame(
-    master=app, 
+    master=app,
     width=400, # Explicit width added
-    fg_color="transparent", 
-    label_text="Controls & Inputs", 
+    fg_color="transparent",
+    label_text="Controls & Inputs",
     label_font=widget_font, # Added label_font
     label_text_color="#ff4f00"
 )
 # Adjusted padx: right padding is 0 as toggle_button_frame is next to it.
-left_frame.pack(side="left", fill="y", padx=(10,0), pady=(10,10)) 
+left_frame.pack(side="left", fill="y", padx=(10,0), pady=(10,10))
 
 toggle_button_frame = customtkinter.CTkFrame(
     master=app,
-    width=30, 
-    fg_color="transparent" 
+    width=30,
+    fg_color="transparent"
 )
 toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 
 # Define collapse_expand_button globally and then assign
 collapse_expand_button = customtkinter.CTkButton(
     master=toggle_button_frame,
-    text="◄", 
-    width=28, 
-    height=50, 
-    font=widget_font, 
+    text="◄",
+    width=28,
+    height=50,
+    font=widget_font,
     fg_color="#4A4A4A",
     hover_color="#6A6A6A",
-    command=toggle_left_panel_visibility 
+    command=toggle_left_panel_visibility
 )
 collapse_expand_button.pack(anchor="center", expand=True)
 
 
 right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
 # Adjusted padx: left padding is 0.
-right_frame.pack(side="right", fill="both", expand=True, padx=(0, 10), pady=(10,10)) 
+right_frame.pack(side="right", fill="both", expand=True, padx=(0, 10), pady=(10,10))
 
 # --- Sub-frames within right_frame ---
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
-top_right_frame.pack(side="top", fill="both", expand=True, pady=(0, 5)) 
+top_right_frame.pack(side="top", fill="both", expand=True, pady=(0, 5))
 
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 bottom_right_frame.pack(side="bottom", fill="x", expand=False, pady=(5, 0), height=100)
@@ -161,16 +161,16 @@ logo_placeholder_frame = customtkinter.CTkFrame(
     master=box2_frame,
     width=150,
     height=40,
-    fg_color="gray15", 
+    fg_color="gray15",
     border_width=1,
-    border_color="#ff4f00" 
+    border_color="#ff4f00"
 )
-logo_placeholder_frame.pack(pady=(5,5), padx=10, anchor="center") 
+logo_placeholder_frame.pack(pady=(5,5), padx=10, anchor="center")
 
 logo_text = customtkinter.CTkLabel(
-    master=logo_placeholder_frame, 
-    text="DotcomSeekr Logo", 
-    text_color="gray50", 
+    master=logo_placeholder_frame,
+    text="DotcomSeekr Logo",
+    text_color="gray50",
     font=("Arial", 8)
 )
 logo_text.pack(expand=True, fill="both", padx=5, pady=5)
@@ -190,7 +190,7 @@ box3_frame.pack(side="left", fill="both", expand=True, padx=(5,0), pady=0) # sid
 def display_formatted_result(domain_name, is_available, status_msg):
     """Displays a single domain check result in the textbox with appropriate color."""
     output_textbox.configure(state="normal")
-    
+
     tag_name = ""
     if is_available:
         tag_name = "available_domain"
@@ -203,7 +203,7 @@ def display_formatted_result(domain_name, is_available, status_msg):
         else: # Assuming "Taken" or other non-available states
             tag_name = "unavailable_domain"
             color = "#E74C3C"  # Red
-            
+
     output_textbox.tag_config(tag_name, foreground=color)
     output_textbox.insert("end", f"{domain_name}: {status_msg}\n", tag_name)
     output_textbox.see("end") # Scroll to the latest result
@@ -281,7 +281,7 @@ def process_results_queue(results_queue):
         elif item_type == "system_limit":
             # Data for system_limit is (base_keyword, message_string)
             # We only need the message string for display here.
-            _keyword_limited, limit_message = data 
+            _keyword_limited, limit_message = data
             output_textbox.configure(state="normal")
             output_textbox.insert("end", limit_message + "\n", "error_domain") # Using error_domain tag
             output_textbox.see("end")
@@ -291,7 +291,7 @@ def process_results_queue(results_queue):
             # Now it's safe to re-enable the start button.
             button_start.configure(state="normal", text="Start Checking")
             return # Stop queue processing for this cycle, all fully done.
-        
+
         # Schedule the next check of the queue
         app.after(100, process_results_queue, results_queue)
     except queue.Empty:
@@ -321,7 +321,7 @@ def start_domain_checks_command():
     if not keywords_str.strip(): # Check if empty after stripping whitespace
         output_textbox.configure(state="normal")
         # Clear previous content before showing error
-        output_textbox.delete("1.0", "end") 
+        output_textbox.delete("1.0", "end")
         output_textbox.insert("end", "Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.\n", "error_domain")
         output_textbox.configure(state="disabled")
         return
@@ -329,14 +329,14 @@ def start_domain_checks_command():
     button_start.configure(state="disabled", text="Checking...") # Disable button during check
 
     results_q = queue.Queue()
-    
+
     thread = threading.Thread(
         target=domain_check_thread_target,
         args=(keywords_str, tlds_str, suffixes_str, results_q),
         daemon=True # Allows main program to exit even if thread is running
     )
     thread.start()
-    
+
     # Start processing the queue
     app.after(100, process_results_queue, results_q)
 
@@ -386,7 +386,7 @@ seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n') # padx=0 as 
 seek_params_title = customtkinter.CTkLabel(
     master=seek_params_group_frame,
     text="Seek Parameters",
-    font=widget_font, 
+    font=widget_font,
     text_color="#ff4f00"
 )
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
@@ -508,9 +508,9 @@ entry_max_results = customtkinter.CTkEntry(
     border_color="#ff4f00",
     fg_color="#2B2B2B",
     border_width=2,
-    width=120 
+    width=120
 )
-entry_max_results.insert(0, default_num_domains_value) 
+entry_max_results.insert(0, default_num_domains_value)
 entry_max_results.pack(pady=5, padx=0, fill='x')
 
 # --- Domain Registrar Dropdown ---
@@ -524,15 +524,15 @@ label_registrar.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
 combobox_registrar = customtkinter.CTkComboBox(
     master=left_frame,
     values=registrar_names, # Already has a fallback if empty
-    text_color="#FFFFFF",      
-    border_color="#ff4f00",    
-    fg_color="#2B2B2B",        
-    dropdown_fg_color="#2B2B2B", 
-    dropdown_hover_color="#ff4f00", 
-    dropdown_text_color="#FFFFFF", 
-    button_color="#ff4f00",       
-    button_hover_color="#CC3F00", 
-    width=280 
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    dropdown_fg_color="#2B2B2B",
+    dropdown_hover_color="#ff4f00",
+    dropdown_text_color="#FFFFFF",
+    button_color="#ff4f00",
+    button_hover_color="#CC3F00",
+    width=280
 )
 # Set default value for combobox
 default_registrar_name = registrar_names[0] # Uses the first from list or "Default Mock"
@@ -540,7 +540,7 @@ selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r
 if selected_registrar_obj:
     combobox_registrar.set(selected_registrar_obj['name'])
 else: # Should not happen if registrar_names is populated correctly
-    combobox_registrar.set(registrar_names[0]) 
+    combobox_registrar.set(registrar_names[0])
 combobox_registrar.pack(pady=5, padx=0, fill='x')
 
 
@@ -552,7 +552,7 @@ filter_available_switch_var = customtkinter.IntVar(value=0) # Default OFF
 filter_available_switch = customtkinter.CTkSwitch(
     master=left_frame,
     text="Show Only Available Domains",
-    font=widget_font, 
+    font=widget_font,
     variable=filter_available_switch_var,
     onvalue=1,
     offvalue=0,
@@ -603,9 +603,9 @@ powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 output_textbox = customtkinter.CTkTextbox(
     master=top_right_frame, # New master: top_right_frame
     text_color="#FFFFFF",
-    fg_color="#1c1c1c", 
-    border_width=2, 
-    border_color="#333333" 
+    fg_color="#1c1c1c",
+    border_width=2,
+    border_color="#333333"
 )
 # Initial state is disabled, will be enabled by functions when inserting text
 output_textbox.configure(state="disabled")
@@ -615,4 +615,3 @@ output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0) # Adju
 
 # Start the CustomTkinter main loop
 app.mainloop()
-
