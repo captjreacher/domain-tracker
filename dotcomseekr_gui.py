@@ -266,6 +266,7 @@ right_frame.pack(side="right", fill="both", expand=True, padx=(0, 10), pady=(10,
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.pack(side="top", fill="both", expand=True, pady=(0, 5))
 
+# ----sub frames within bottom right frame ------
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.pack(side="bottom", fill="x", expand=False, pady=(5, 0))
 
