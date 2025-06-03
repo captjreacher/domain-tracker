@@ -1,0 +1,153 @@
+===============================
+Detailed Design Document: DotcomSeekr
+===============================
+
+1. Introduction
+---------------
+This document provides a detailed design specification for the DotcomSeekr application. DotcomSeekr is a desktop utility developed to assist users in finding available domain names by generating variations based on keywords, prefixes, suffixes, and extensions, and then checking their availability status. This document outlines the requirements, architecture, GUI structure, development approach, key files, change control, and testing notes as of the current development phase.
+
+2. Detailed Requirements
+------------------------
+
+**2.1. Core Functionality: Domain Availability Checking**
+    2.1.1. **Input Parameters:**
+        2.1.1.1. The application must allow users to input one or more base keywords (comma-separated).
+        2.1.1.2. The application must allow users to input one or more prefixes (comma-separated, optional).
+        2.1.1.3. The application must allow users to input one or more suffixes (comma-separated, optional).
+        2.1.1.4. The application must allow users to input one or more domain extensions (e.g., "com, net, org", comma-separated).
+    2.1.2. **Domain Generation:**
+        2.1.2.1. The application must generate domain name variations by combining prefixes, base words, suffixes, and extensions.
+        2.1.2.2. The generation pattern shall be: `[prefix][baseword][suffix].[extension]`. Hyphens or other separators must be part of the input if desired.
+        2.1.2.3. The system must create all permutations based on the lists provided for each part (for each base word, iterate through all prefixes, then all suffixes, then all extensions).
+    2.1.3. **Availability Checking:**
+        2.1.3.1. For each generated domain name, the application must check its availability status.
+        2.1.3.2. Currently, this uses a mock backend that simulates responses (Available, Not Found, Error).
+        2.1.3.3. (Future Scope - Currently Paused) Provision for integration with live domain registrar APIs.
+    2.1.4. **Results Display:**
+        2.1.4.1. The application must display the checked domain name and its status in a dedicated results area.
+        2.1.4.2. Results should be color-coded for readability (e.g., green for available, red for taken, orange/yellow for errors/warnings).
+    2.1.5. **Filtering Results:**
+        2.1.5.1. The application must provide a switch to filter displayed results in the main results area to show "Only Available Domains" or all results.
+    2.1.6. **Limits on Results:**
+        2.1.6.1. The application must allow users to specify a "Max Records per Keyword" to limit the number of *available* domains found for each base keyword search (0 for no limit).
+        2.1.6.2. The application must implement a hardcoded system limit on the total number of *variations checked* per base keyword (currently set to 500) and notify the user in the log area if this limit is reached.
+    2.1.7. **Actions on Results:**
+        2.1.7.1. Provide a button to copy all results from the main results display area to the clipboard.
+        2.1.7.2. Provide a button to download all results from the main results display area to a `.txt` file.
+        2.1.7.3. Provide a "Share Results" button, which initially copies results to the clipboard.
+
+**2.2. User Interface (GUI) - DotcomSeekr Application**
+    2.2.1. **Technology:** Desktop application built using Python and the CustomTkinter library.
+    2.2.2. **Branding:**
+        2.2.2.1. Application window title: "DotcomSeekr Domain Tool".
+        2.2.2.2. A placeholder for a "DotcomSeekr" logo displayed in the UI (bottom-center box area).
+        2.2.2.3. Footer text "Powered By MaximiseAI" displayed in the left panel, styled with Poppins Light font (or fallback), size 10, bold, and color #ff4f00.
+    2.2.3. **Layout (as of last implemented state):**
+        2.2.3.1. **Main Structure:** Two-panel layout with a central toggle button strip.
+            2.2.3.1.1. **Left Panel (`left_frame` - CTkScrollableFrame):**
+                - Width: approx. 400-450px.
+                - Scrollable.
+                - Label: "Controls & Inputs".
+                - Collapsible via `collapse_expand_button`.
+            2.2.3.1.2. **Toggle Button Panel (`toggle_button_frame` - CTkFrame):**
+                - Thin vertical frame between left and right panels.
+                - Contains the `collapse_expand_button` ("◄" / "►").
+            2.2.3.1.3. **Right Panel (`right_frame` - CTkFrame):**
+                - Occupies the remaining space, expands.
+                - Split vertically into `top_right_frame` and `bottom_right_frame`.
+                - `top_right_frame`: For main domain availability results.
+                - `bottom_right_frame`: Fixed height area (approx. 110px), split horizontally into three boxes:
+                    - `box1_frame` (left): For Settings and Help/FAQ buttons.
+                    - `box2_frame` (center): For Logo placeholder and informational links.
+                    - `box3_frame` (right): For a dedicated run log textbox.
+        2.2.3.2. **Input Area (`left_frame` contents):**
+            - **"Seek Parameters" Group (`seek_params_group_frame`):** Visually bordered group with an orange title.
+                - "Prefix(es)" input (`CTkEntry`).
+                - "Base Word(s)" input (`CTkEntry`).
+                - "Suffix(es)" input (`CTkEntry`) (handles comma-separated values).
+                - "Extension(s)" input (`CTkEntry`).
+                - "Max Records per Keyword" input (`CTkEntry`).
+                - "Select Registrar API (Mock)" dropdown (`CTkComboBox`).
+            - "Show Only Available Domains" switch (`CTkSwitch`).
+            - "Start Checking", "Stop Checking" (basic), "Share Results (Copy)" buttons (`CTkButton`).
+            - "Powered By MaximiseAI" label (`CTkLabel`) at the bottom.
+        2.2.3.3. **Output & Info Area (`right_frame` contents):**
+            - `top_right_frame`: Contains the main scrollable `CTkTextbox` (`output_textbox`) for domain results. Below this, a frame (`results_actions_frame`) with "Copy" and "Download" buttons.
+            - `bottom_right_frame`:
+                - `box1_frame`: "Settings" button, "Help/FAQ" button (currently placeholders, trigger log messages).
+                - `box2_frame`: "DotcomSeekr" text logo placeholder. Below it, "Visit MaximiseAI" link button (opens URL), "About Us" (placeholder), "Contact Us" (placeholder). Link text size increased.
+                - `box3_frame`: Scrollable `CTkTextbox` (`log_textbox`) for run logs, info messages, and errors.
+        2.2.3.4. **Collapsible Panel Dynamics (Basic Implementation):**
+            - Left panel hides/shows using `pack_forget()` and `pack()`.
+            - Toggle button text changes ("◄" / "►").
+            - (Further dynamic resizing of right panel content like fonts/log area height is planned but not yet fully implemented).
+    2.2.4. **Styling:**
+        2.2.4.1. Dark theme. Main background: Black (`#000000`).
+        2.2.4.2. Accent color: Orange (`#ff4f00`). Text: White (`#FFFFFF`).
+        2.2.4.3. Input fields: Dark gray background (`#2B2B2B`), orange border.
+        2.2.4.4. Results/Log textboxes: Dark backgrounds (e.g., `#1A1A1A`, `#101010`).
+        2.2.4.5. Color-coded domain results in `output_textbox`.
+
+**2.3. Configuration & Data Management**
+    2.3.1. **`config.json` File:** Stores registrar names (mock URLs), TLD presets, "number of domains to return" presets, FAQs, and user preferences.
+    2.3.2. **`config_utils.py` Helper Functions:** `load_config()` (creates default if missing/corrupt) and `save_config()`.
+    2.3.3. Application loads initial settings (default registrar, TLDs for entry field, max records limit) from `config.json` on startup.
+
+**2.4. Non-Functional Requirements**
+    2.4.1. **Usability:** Intuitive interface.
+    2.4.2. **Responsiveness:** UI remains active during checks (threading).
+    2.4.3. **Clarity:** Clear presentation of results and logs.
+    2.4.4. **Maintainability:** Modular code structure.
+    2.4.5. **Error Handling:** Basic GUI feedback for input errors and operational issues, primarily in the log area.
+
+**3. Architecture Overview**
+-----------------------
+    - **Presentation Tier (GUI):** `domain_checker_gui.py` (CustomTkinter). Handles UI, user input, event callbacks, and calls to the backend. Uses threading and queues for non-blocking operations.
+    - **Business Logic Tier (Backend):** `backend_logic.py`. Contains domain generation (`check_domain`), mock availability check (`is_domain_available`), and a basic `send_email` function.
+    - **Configuration Management:** `config_utils.py` and `config.json`.
+
+Communication between the GUI and backend logic for domain checking is done by the GUI calling functions in `backend_logic.py`. Results and status updates from the backend thread are passed back to the GUI thread via a `queue.Queue` for safe UI updates.
+
+**4. GUI Structure (Visual Placeholder)**
+---------------------------------------
+    *   **[SCREENSHOT_PLACEHOLDER_TEXT: A screenshot of the main GUI layout would be placed here in a visual document. It would show the two-panel layout, the collapsible left panel controls, the results area, the log area, and the bottom info/link boxes.]**
+
+5. Development Approach
+-----------------------
+The application was developed iteratively through a conversational process with an AI assistant (Jules).
+*   Initial script provided by user was reviewed and refactored.
+*   Core logic for domain generation and (mock) checking was established.
+*   The GUI was built using CustomTkinter, undergoing several major revisions based on user feedback:
+    *   Rebranding from an initial concept to "DotcomSeekr".
+    *   Significant layout restructuring (two-panel design, collapsible left panel, multi-box bottom right panel).
+    *   Refinement of input parameters (e.g., from single suffix to multiple comma-separated suffixes, addition of prefixes).
+    *   Addition of UI features like results filtering, separate logging area, action buttons (Copy, Download, Share), and placeholders for Settings/Help.
+*   A JSON-based configuration system (`config.json`, `config_utils.py`) was introduced.
+*   Threading was implemented for background tasks to ensure UI responsiveness.
+*   Debugging involved user-provided error messages and iterative fixes by the AI.
+
+6. Key Files Inventory
+----------------------
+*   `domain_checker_gui.py`: Main GUI application script.
+*   `backend_logic.py`: Core domain processing logic.
+*   `config_utils.py`: Utilities for `config.json`.
+*   `config.json`: Application settings, presets, FAQs.
+*   `explode.ico` (User-provided icon name): Application icon for executable.
+*   `.gitignore`: Specifies files for Git to ignore.
+*   `README.md`: Project overview and instructions.
+
+7. Change Control
+-----------------
+Development utilized a Git-based workflow facilitated by the AI:
+*   The AI committed code changes to feature or fix branches (e.g., `feat/collapsible-panel-basic`, `fix/v2-ui-conflict-resolution`, `v2`).
+*   These branches were pushed to a remote repository accessible by the user.
+*   The user created Pull Requests (PRs) on GitHub.com, reviewed changes, and merged them into their main development branch.
+*   The user then pulled merged changes to their local repository.
+*   Merge conflicts were addressed through discussion and manual resolution, with the AI providing guidance or generating resolved code versions.
+
+8. Testing Notes
+----------------
+*   **Manual Testing:** Primary method, performed by the user running the script locally after AI-driven modifications. Feedback on UI, functionality, and errors was provided via chat.
+*   **Backend Unit Testing (Informal):** The `if __name__ == '__main__':` block in `backend_logic.py` included test cases for `check_domain` to verify permutations and limits.
+*   **Iterative Debugging:** Addressed runtime errors (`ModuleNotFoundError`, font errors, `TypeError`), PyInstaller build issues, and UI layout/functional discrepancies reported by the user.
+*   **No formal automated test suite** was implemented.
