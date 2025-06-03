@@ -38,7 +38,7 @@ def is_domain_available(domain_name):
 SYSTEM_MAX_VARIATIONS_PER_KEYWORD = 500 # System-level limit
 
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
-                 max_available_to_find=0, registrar_choice=None, config=None):
+                 max_available_to_find=0, registrar_choice=None, config=None, stop_event=None):
     """
     Generates domain variations based on prefixes, a base keyword, multiple suffixes, and extensions.
     Checks their availability and yields tuples: (variation, available, status_msg).
@@ -66,7 +66,13 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     variations_checked_count = 0
 
     for prefix_part in parsed_prefixes:
+        if stop_event and stop_event.is_set():
+            yield ("stopped", None, "Domain checking was stopped by the user.")
+            return
         for suffix_part in parsed_suffixes:
+            if stop_event and stop_event.is_set():
+                yield ("stopped", None, "Domain checking was stopped by the user.")
+                return
             current_name_parts = []
             if prefix_part:
                 current_name_parts.append(prefix_part)
@@ -77,6 +83,10 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
             name_core = "".join(current_name_parts) # Assumes hyphens are part of input
 
             for ext_part in parsed_extensions:
+                if stop_event and stop_event.is_set():
+                    yield ("stopped", None, "Domain checking was stopped by the user.")
+                    return
+
                 if variations_checked_count >= SYSTEM_MAX_VARIATIONS_PER_KEYWORD:
                     # print(f"DEBUG: System max variations ({SYSTEM_MAX_VARIATIONS_PER_KEYWORD}) reached for {base_keyword}")
                     # Yield a more distinct tuple for system limit: ("system_limit", base_keyword, message_string)

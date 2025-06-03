@@ -1,9 +1,18 @@
-# Domain Checker GUI using CustomTkinter
+# DotcomSeekr GUI using CustomTkinter
 # To run this, you need to install customtkinter: pip install customtkinter
+
+try:
+    from settings_window import SettingsWindow
+    from help_window import HelpWindow
+except ImportError as e:
+    SettingsWindow = None # Placeholder if import fails
+    HelpWindow = None
+    print(f"Error importing window class: {e}")
+
 
 # For creating a standalone executable, you can use PyInstaller:
 # pip install pyinstaller
-# pyinstaller --name DomainCheckerApp --onefile --windowed --add-data "backend_logic.py:." domain_checker_gui.py
+# pyinstaller --name DotcomSeekrApp --onefile --windowed --add-data "backend_logic.py:." dotcomseekr_gui.py
 # Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
 
 import customtkinter
@@ -37,7 +46,7 @@ is_left_panel_collapsed = False
 collapse_expand_button = None # Will be defined later
 
 # Set window title
-app.title("Domain Checker")
+app.title("DotcomSeekr")
 
 # Set window initial size - Adjusted for two-column layout
 app.geometry("1200x700")
@@ -45,8 +54,13 @@ app.geometry("1200x700")
 # Configure the main window's foreground color (background for CTk)
 app.configure(fg_color="#000000")
 
+# --- Initialize settings_window attribute for the app ---
+app.settings_window = None
+app.help_window = None # Initialize help_window attribute
+app.stop_event = None # For stopping the checking thread
+
 # --- Load Configuration ---
-config_data = load_config()
+config_data, load_status_message = load_config() # Capture status message
 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')] # Added check for name key
 if not registrar_names: registrar_names = ["Default Mock"] # Ensure not empty
 # Ensure num_domains_presets has 'label' and 'value' and provide a safe default
@@ -102,6 +116,112 @@ def toggle_left_panel_visibility():
     # Placeholder for dynamic resizing of right panel elements (next step)
     # dynamic_resize_right_panel_elements(is_left_panel_collapsed)
 
+def open_settings_window():
+    """Opens the SettingsWindow, waits for it to close, and updates GUI if settings were saved."""
+    global app, config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value
+
+    if not SettingsWindow:
+        log_message("Error: SettingsWindow could not be imported. Ensure settings_window.py exists and is correctly defined.", "error_domain")
+        return
+
+    current_settings_window = None
+    if app.settings_window is None or not app.settings_window.winfo_exists():
+        current_settings_window = SettingsWindow(app)
+        app.settings_window = current_settings_window # Store reference
+        current_settings_window.grab_set() # Make modal
+    else:
+        app.settings_window.focus()
+        return # Already open, just focus
+
+    app.wait_window(current_settings_window) # Wait for settings window to close
+
+    # Check if settings were saved by accessing the flag from the instance
+    # (The instance app.settings_window might be None if it was closed by 'X' before current_settings_window was assigned,
+    # but wait_window ensures we have the instance that was just closed.)
+    if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
+        log_message("Settings saved. Reloading and applying changes...", "available_domain") # Use a success-like tag
+
+        # 1. Reload configuration
+        config_data, reload_status_message = load_config() # Capture status from reload
+        if reload_status_message: # Log if there was an issue during reload
+            log_message(reload_status_message, "error_domain")
+
+        # 2. Update registrar_names and combobox_registrar
+        registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
+        if not registrar_names: registrar_names = ["Default Mock"]
+
+        combobox_registrar.configure(values=registrar_names)
+        # Set default registrar from reloaded config
+        # Assuming 'default_registrar_name' might be a new key in user_preferences or use first as fallback
+        pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0])
+        if pref_def_registrar in registrar_names:
+            combobox_registrar.set(pref_def_registrar)
+        else:
+            combobox_registrar.set(registrar_names[0])
+
+        # 3. Update num_domains_presets and entry_max_results
+        num_domains_presets_raw = config_data.get('num_domains_presets', [])
+        num_domains_presets_labels = [
+            p['label'] for p in num_domains_presets_raw
+            if isinstance(p, dict) and 'label' in p and 'value' in p
+        ]
+        if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Safe default
+
+        # Recalculate default_num_domains_value based on new config
+        # User preferences might store label or value. Assuming it stores the value as 'default_num_domains_limit'
+        # or a new key 'default_num_domains_preset_label' for the label.
+        # The current logic for default_num_domains_value in the main app uses 'default_num_domains_limit' (value)
+        # or 'default_num_domains_preset_label' (label). Let's re-use that.
+
+        # Try to get default by label first
+        default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
+        default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
+
+        new_default_num_domains_value_str = "10" # Fallback
+
+        if default_label_from_prefs:
+            limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_label_from_prefs), None)
+            if limit_obj:
+                new_default_num_domains_value_str = str(limit_obj.get('value', 10))
+            elif default_num_limit_from_prefs is not None: # Fallback to limit value if label not found
+                 new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+        elif default_num_limit_from_prefs is not None:
+             new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+        elif num_domains_presets_raw: # Fallback to first preset's value if no specific default in prefs
+            new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
+
+        default_num_domains_value = new_default_num_domains_value_str # Update global for consistency if used elsewhere directly
+
+        entry_max_results.delete(0, "end")
+        entry_max_results.insert(0, default_num_domains_value)
+
+        # 4. Update entry_tlds with the default TLD preset
+        default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
+        entry_tlds.delete(0, "end")
+        entry_tlds.insert(0, default_tlds_preset_string)
+
+        log_message("Configuration updated and applied to the GUI.", "available_domain")
+    else:
+        log_message("Settings window closed without saving changes.")
+
+    # Ensure app.settings_window is None if the window was destroyed,
+    # so a new one can be created next time.
+    if app.settings_window and not app.settings_window.winfo_exists():
+        app.settings_window = None
+
+def open_help_window():
+    """Opens the HelpWindow."""
+    global app
+    if not HelpWindow:
+        log_message("Error: HelpWindow could not be imported. Ensure help_window.py exists and is correctly defined.", "error_domain")
+        return
+
+    if app.help_window is None or not app.help_window.winfo_exists():
+        app.help_window = HelpWindow(app)  # Create window if None or destroyed
+        app.help_window.grab_set()  # Make modal (optional, but good for help)
+    else:
+        app.help_window.focus()  # If window exists, focus it
+
 
 # --- Main Layout Frames ---
 # Order of packing: left_frame, then toggle_button_frame, then right_frame
@@ -146,8 +266,8 @@ right_frame.pack(side="right", fill="both", expand=True, padx=(0, 10), pady=(10,
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.pack(side="top", fill="both", expand=True, pady=(0, 5))
 
-bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
-bottom_right_frame.pack(side="bottom", fill="x", expand=False, pady=(5, 0), height=100)
+bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
+bottom_right_frame.pack(side="bottom", fill="x", expand=False, pady=(5, 0))
 
 # --- Sub-frames within bottom_right_frame (for 3 boxes) ---
 box1_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
@@ -155,6 +275,30 @@ box1_frame.pack(side="left", fill="both", expand=True, padx=(0,5), pady=0)
 
 box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+
+# --- Settings Button in Box 1 ---
+# Moved settings button definition here to ensure it's created before it's potentially referenced.
+settings_button = customtkinter.CTkButton(
+    box1_frame,
+    text="Settings",
+    command=open_settings_window,
+    font=widget_font,
+    fg_color="#4A4A4A",
+    hover_color="#6A6A6A"
+)
+settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x")
+
+# --- Help/FAQ Button in Box 1 ---
+help_faq_button = customtkinter.CTkButton(
+    box1_frame,
+    text="Help/FAQ",
+    command=open_help_window,
+    font=widget_font,
+    fg_color="#4A4A4A",
+    hover_color="#6A6A6A"
+)
+help_faq_button.pack(pady=(5,10), padx=5, anchor="center", fill="x")
+
 
 # --- Logo Placeholder in Box 2 ---
 logo_placeholder_frame = customtkinter.CTkFrame(
@@ -177,7 +321,7 @@ logo_text.pack(expand=True, fill="both", padx=5, pady=5)
 
 
 box3_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box3_frame.pack(side="left", fill="both", expand=True, padx=(5,0), pady=0) # side="left" is fine for the last one if expand=True for all
+box3_frame.pack(side="left", fill="both", expand=True, padx=(5,0), pady=0)
 
 
 # --- Global variables for GUI elements (already defined later, just for reference) ---
@@ -209,10 +353,11 @@ def display_formatted_result(domain_name, is_available, status_msg):
     output_textbox.see("end") # Scroll to the latest result
     output_textbox.configure(state="disabled")
 
-def domain_check_thread_target(keywords_str, tlds_str, suffixes_str, results_queue):
+def domain_check_thread_target(keywords_str, tlds_str, suffixes_str, results_queue, stop_event):
     """
     Target function for the domain checking thread.
     Gets domains from backend_logic and puts them in the queue.
+    Includes stop_event to allow early termination.
     """
     try:
         # Get and validate max_results from the entry field
@@ -232,12 +377,23 @@ def domain_check_thread_target(keywords_str, tlds_str, suffixes_str, results_que
             return
 
         for keyword in keywords:
+            if stop_event.is_set():
+                results_queue.put(("stopped", None, "Domain checking was stopped before processing all keywords."))
+                return # Exit early if stopped
+
             results_queue.put(("info", f"--- Checking keyword: {keyword} (Max available to find: {max_to_find if max_to_find > 0 else 'All'}) ---"))
             # The check_domain from backend_logic is a generator
-            for domain, available, status in check_domain(keyword, tlds_str, suffixes_str, max_to_find):
+            # Pass the stop_event to check_domain
+            for domain, available, status in check_domain(keyword, tlds_str, suffixes_str, max_to_find, stop_event=stop_event):
+                if domain == "stopped": # Check if check_domain yielded a stop signal
+                    results_queue.put(("stopped", None, status)) # Propagate stop signal
+                    return # Stop processing further
                 results_queue.put(("result", (domain, available, status)))
+                if stop_event.is_set(): # Check after each result yield
+                    results_queue.put(("stopped", None, "Domain checking was stopped by the user."))
+                    return
             results_queue.put(("info", f"--- Finished checking for keyword: {keyword} ---"))
-        results_queue.put(("info", "--- All checks complete ---"))
+        results_queue.put(("info", "--- All checks complete ---")) # Only if not stopped
     except Exception as e:
         results_queue.put(("info", f"Error in checking thread: {str(e)}"))
     finally:
@@ -247,29 +403,45 @@ def process_results_queue(results_queue):
     """Processes items from the results queue to update the GUI."""
     try:
         show_only_available = filter_available_switch_var.get() == 1
-        item = results_queue.get_nowait()
+        item = results_queue.get_nowait() # Get item from queue
 
-        if item is None: # Sentinel from domain_check_thread_target (all keywords processed)
-            # Check if email sending is pending or completed
-            # This part handles the case where email sending was the last operation.
-            # If not, it just re-enables the button.
-            # The actual email sending logic and its own sentinel ("email_process_complete")
-            # are handled further down if an email operation was initiated.
-            # For now, this simply means all domain checks for all keywords are done.
-            # The button re-enabling after email is handled by "email_process_complete".
-            # If no email was sent, this re-enables the button.
-            if not email_notify_checkbox.get() == 1: # If email was not even an option selected
-                 button_start.configure(state="normal", text="Start Checking")
-            # If email_notify_checkbox IS selected, button re-enabling is deferred to "email_process_complete"
-            return
+        item_type, data = item if item else (None, None) # Unpack if item is not None
 
-        item_type, data = item
+        if item is None or item_type == "stopped": # Thread finished normally, or was stopped
+            if item_type == "stopped":
+                _, _, message = data if data else (None, None, "Operation stopped.") # data is (None, message_string)
+                log_message(message, "error_domain") # Log the stop message
+
+            button_start.configure(state="normal", text="Start Checking")
+            button_stop.configure(state="disabled", text="Stop Checking") # Reset stop button
+            if app.stop_event: # Clear the event for next run
+                app.stop_event.clear() # Should already be clear if thread exited due to it, but good practice
+                app.stop_event = None
+
+            # If email notification was requested, it should be handled here
+            # For now, we assume if it's stopped, no email or email is handled by its own sentinel
+            if item_type == "stopped" and email_notify_checkbox.get() == 1:
+                log_message("Checks stopped. Email notification skipped.", "error_domain")
+
+            # If it's just item is None (normal completion) and email was checked,
+            # the email sending logic will handle re-enabling button_start via "email_process_complete"
+            # If not email_notify, button_start is already re-enabled above.
+            if item is None and not email_notify_checkbox.get() == 1:
+                pass # Already handled
+            elif item_type == "stopped": # If stopped, we always re-enable start and disable stop here.
+                pass
+
+            return # Stop processing queue for this cycle if thread ended/stopped.
+
+        # If not None and not "stopped", then it's "info", "result", "system_limit", or "email_process_complete"
 
         if item_type == "info":
-            output_textbox.configure(state="normal")
-            output_textbox.insert("end", data + "\n") # Default color for info
-            output_textbox.see("end")
-            output_textbox.configure(state="disabled")
+            if data.startswith("EMAIL_ERROR:"):
+                log_message(data, "error_domain")
+            elif data.startswith("EMAIL_SUCCESS:"):
+                log_message(data, "available_domain") # Use a success-like tag
+            else:
+                log_message(data) # Log other informational messages
         elif item_type == "result":
             domain, available, status = data
             if show_only_available and not available:
@@ -326,33 +498,30 @@ def start_domain_checks_command():
         output_textbox.configure(state="disabled")
         return
 
-    button_start.configure(state="disabled", text="Checking...") # Disable button during check
+    button_start.configure(state="disabled", text="Checking...")
+    button_stop.configure(state="normal", text="Stop Checking") # Enable stop button
 
+    app.stop_event = threading.Event() # Create new event for this run
     results_q = queue.Queue()
 
     thread = threading.Thread(
         target=domain_check_thread_target,
-        args=(keywords_str, tlds_str, suffixes_str, results_q),
-        daemon=True # Allows main program to exit even if thread is running
+        args=(keywords_str, tlds_str, suffixes_str, results_q, app.stop_event), # Pass event
+        daemon=True
     )
     thread.start()
 
-    # Start processing the queue
     app.after(100, process_results_queue, results_q)
 
 def stop_domain_checks_command():
-    """Placeholder command for the 'Stop Checking' button."""
-    # This is complex to implement correctly as it requires signaling the thread.
-    # For now, it's a placeholder. A proper implementation might involve a shared event.
-    print("Stop checking placeholder pressed. Thread stopping is not yet implemented.")
-    output_textbox.configure(state="normal")
-    output_textbox.insert("end", "--- Stop button pressed (actual stop not implemented yet) ---\n", "error_domain")
-    output_textbox.configure(state="disabled")
-    # Re-enable start button if stop is considered a full stop/reset
-    # Also, if a check was running, this should signal the check_domain_thread to stop
-    # and clear the queue. For now, just re-enables the button.
-    # Proper stop functionality requires more complex thread/queue management.
-    button_start.configure(state="normal", text="Start Checking")
+    """Sets the stop_event to signal the domain checking thread to terminate."""
+    if app.stop_event:
+        app.stop_event.set()
+        log_message("--- Stop signal sent. Waiting for current operations to complete... ---", "error_domain")
+        button_stop.configure(state="disabled", text="Stopping...")
+    else:
+        log_message("--- No active checking process to stop. ---")
+
 
 # --- Email Sending Thread Target ---
 def handle_send_email_thread(sender_addr, password, recipient_addr, subject, body, smtp_host, smtp_port, results_queue):
@@ -360,15 +529,12 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
     try:
         success = send_email(sender_addr, password, recipient_addr, subject, body, smtp_host, smtp_port)
         if success:
-            results_queue.put(("info", "--- Email sent successfully! ---"))
+            results_queue.put(("info", "EMAIL_SUCCESS: Email sent successfully!"))
         else:
-            # backend_logic.send_email now prints its own errors to console.
-            results_queue.put(("info", "--- Failed to send email. Check console for detailed errors. ---"))
+            results_queue.put(("info", "EMAIL_ERROR: Failed to send email. Please check email settings and console for detailed errors."))
     except Exception as e:
-        results_queue.put(("info", f"--- Unexpected error during email sending: {str(e)} ---"))
+        results_queue.put(("info", f"EMAIL_ERROR: Unexpected error during email sending: {str(e)}. Check console for details."))
     finally:
-        # Signal that the email process (attempt or cancellation) is fully complete.
-        # This allows process_results_queue to know it can re-enable the start button.
         results_queue.put(("email_process_complete", None))
 
 
@@ -377,11 +543,11 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
 # --- Seek Parameters Group Frame ---
 seek_params_group_frame = customtkinter.CTkFrame(
     master=left_frame,
-    fg_color="gray17", # Slightly different from main bg to show the group
+    fg_color="gray17",
     border_width=1,
-    border_color="#ff4f00" # Orange border for the group
+    border_color="#ff4f00"
 )
-seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n') # padx=0 as left_frame handles outer padding
+seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n')
 
 seek_params_title = customtkinter.CTkLabel(
     master=seek_params_group_frame,
@@ -391,118 +557,74 @@ seek_params_title = customtkinter.CTkLabel(
 )
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 
-# Note: Existing input fields will be moved into seek_params_group_frame in the next step.
-# For now, they remain direct children of left_frame and will appear below this new group frame.
 
 # Label and Entry for Base Keyword(s)
 label_keywords = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     text="Base Keyword(s):",
     text_color="#FFFFFF"
 )
-label_keywords.pack(pady=(0, 5), padx=0, fill='x', anchor='w') # Adjusted padding
+label_keywords.pack(pady=(0, 5), padx=10, fill='x', anchor='w')
 
 entry_keywords = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="Enter keyword(s) here, e.g., myawesomesite",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
     border_width=2,
-    width=120 # Added width
+    width=120
 )
-entry_keywords.pack(pady=5, padx=0, fill='x') # Adjusted padding
+entry_keywords.pack(pady=5, padx=10, fill='x')
 
 # Label and Entry for TLDs
 label_tlds = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     text="TLDs (e.g., com,net,org):",
     text_color="#FFFFFF"
 )
-label_tlds.pack(pady=(10, 5), padx=0, fill='x', anchor='w') # Adjusted padding
+label_tlds.pack(pady=(10, 5), padx=10, fill='x', anchor='w')
 
 entry_tlds = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="com,net,org,io",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
     border_width=2,
-    width=280 # Added width
+    width=280
 )
-entry_tlds.pack(pady=5, padx=0, fill='x') # Adjusted padding
+entry_tlds.pack(pady=5, padx=10, fill='x')
 
 # Label and Entry for Suffixes
 label_suffixes = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     text="Suffixes (e.g., -pro,-tech):",
     text_color="#FFFFFF"
 )
-label_suffixes.pack(pady=(10, 5), padx=0, fill='x', anchor='w') # Adjusted padding
+label_suffixes.pack(pady=(10, 5), padx=10, fill='x', anchor='w')
 
 entry_suffixes = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
+    master=seek_params_group_frame,
     placeholder_text="-pro,-app,-store (optional)",
     text_color="#FFFFFF",
-    border_color="#ff4f00", # Orange
-    fg_color="#2B2B2B",    # Dark Gray
-    border_width=2,
-    width=120 # Added width
-)
-entry_suffixes.pack(pady=5, padx=0, fill='x') # Adjusted padding
-
-# --- Email Notification UI Elements (now in left_frame) ---
-email_notify_checkbox = customtkinter.CTkCheckBox(
-    master=left_frame, # Changed master
-    text="Send Email Notification of Results",
-    text_color="#FFFFFF",
-)
-email_notify_checkbox.pack(pady=(15, 5), padx=0, anchor='w') # Adjusted padding
-
-sender_email_label = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
-    text="Your Email (for sending notification):",
-    text_color="#FFFFFF"
-)
-sender_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
-sender_email_entry = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
-    placeholder_text="your_email@example.com",
-    text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
     border_width=2,
-    width=320 # Added width
+    width=120
 )
-sender_email_entry.pack(pady=5, padx=0, fill='x') # Adjusted padding
+entry_suffixes.pack(pady=5, padx=10, fill='x')
 
-recipient_email_label = customtkinter.CTkLabel(
-    master=left_frame, # Changed master
-    text="Recipient Email (who to send results to):",
-    text_color="#FFFFFF"
-)
-recipient_email_label.pack(pady=(5,0), padx=0, anchor='w') # Adjusted padding
-recipient_email_entry = customtkinter.CTkEntry(
-    master=left_frame, # Changed master
-    placeholder_text="recipient_email@example.com",
-    text_color="#FFFFFF",
-    border_color="#ff4f00",
-    fg_color="#2B2B2B",
-    border_width=2,
-    width=320 # Added width
-)
-recipient_email_entry.pack(pady=(5, 10), padx=0, fill='x') # Adjusted padding
-
-# --- Number of Domains to Return ---
+# --- Number of Domains to Return (now in seek_params_group_frame) ---
 label_max_results = customtkinter.CTkLabel(
-    master=left_frame,
+    master=seek_params_group_frame,
     text="Max Results (0 for all):",
     text_color="#FFFFFF"
 )
-label_max_results.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
+label_max_results.pack(pady=(15, 5), padx=10, fill='x', anchor='w')
 
 entry_max_results = customtkinter.CTkEntry(
-    master=left_frame,
+    master=seek_params_group_frame,
     placeholder_text="e.g., 10",
     text_color="#FFFFFF",
     border_color="#ff4f00",
@@ -511,19 +633,19 @@ entry_max_results = customtkinter.CTkEntry(
     width=120
 )
 entry_max_results.insert(0, default_num_domains_value)
-entry_max_results.pack(pady=5, padx=0, fill='x')
+entry_max_results.pack(pady=5, padx=10, fill='x')
 
-# --- Domain Registrar Dropdown ---
+# --- Domain Registrar Dropdown (now in seek_params_group_frame) ---
 label_registrar = customtkinter.CTkLabel(
-    master=left_frame,
-    text="Select Registrar API (Mock):", # Clarified it's mock
+    master=seek_params_group_frame,
+    text="Select Registrar API (Mock):",
     text_color="#FFFFFF"
 )
-label_registrar.pack(pady=(15, 5), padx=0, fill='x', anchor='w')
+label_registrar.pack(pady=(15, 5), padx=10, fill='x', anchor='w')
 
 combobox_registrar = customtkinter.CTkComboBox(
-    master=left_frame,
-    values=registrar_names, # Already has a fallback if empty
+    master=seek_params_group_frame,
+    values=registrar_names,
     text_color="#FFFFFF",
     border_color="#ff4f00",
     fg_color="#2B2B2B",
@@ -534,15 +656,56 @@ combobox_registrar = customtkinter.CTkComboBox(
     button_hover_color="#CC3F00",
     width=280
 )
-# Set default value for combobox
-default_registrar_name = registrar_names[0] # Uses the first from list or "Default Mock"
+default_registrar_name = registrar_names[0]
 selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r.get('name') == default_registrar_name), None)
 if selected_registrar_obj:
     combobox_registrar.set(selected_registrar_obj['name'])
-else: # Should not happen if registrar_names is populated correctly
+else:
     combobox_registrar.set(registrar_names[0])
-combobox_registrar.pack(pady=5, padx=0, fill='x')
+combobox_registrar.pack(pady=5, padx=10, fill='x')
 
+
+# --- Email Notification UI Elements (now in left_frame, remain direct children of left_frame) ---
+email_notify_checkbox = customtkinter.CTkCheckBox(
+    master=left_frame,
+    text="Send Email Notification of Results",
+    text_color="#FFFFFF",
+)
+email_notify_checkbox.pack(pady=(15, 5), padx=0, anchor='w')
+
+sender_email_label = customtkinter.CTkLabel(
+    master=left_frame,
+    text="Your Email (for sending notification):",
+    text_color="#FFFFFF"
+)
+sender_email_label.pack(pady=(5,0), padx=0, anchor='w')
+sender_email_entry = customtkinter.CTkEntry(
+    master=left_frame,
+    placeholder_text="your_email@example.com",
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    border_width=2,
+    width=320
+)
+sender_email_entry.pack(pady=5, padx=0, fill='x')
+
+recipient_email_label = customtkinter.CTkLabel(
+    master=left_frame,
+    text="Recipient Email (who to send results to):",
+    text_color="#FFFFFF"
+)
+recipient_email_label.pack(pady=(5,0), padx=0, anchor='w')
+recipient_email_entry = customtkinter.CTkEntry(
+    master=left_frame,
+    placeholder_text="recipient_email@example.com",
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    border_width=2,
+    width=320
+)
+recipient_email_entry.pack(pady=(5, 10), padx=0, fill='x')
 
 # Placeholder for further inputs if any (e.g. TLDs presets dropdown)
 # Placeholder for Registrar specific API key input (if needed in future)
@@ -556,34 +719,35 @@ filter_available_switch = customtkinter.CTkSwitch(
     variable=filter_available_switch_var,
     onvalue=1,
     offvalue=0,
-    fg_color="#ff4f00",       # Color of the switch knob when ON (Orange)
-    progress_color="#FFA500"  # Color of the track when ON (Lighter Orange)
+    fg_color="#ff4f00",
+    progress_color="#FFA500"
 )
 filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
 
 
 # --- Control Buttons (now in left_frame) ---
 button_start = customtkinter.CTkButton(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Start Checking",
-    fg_color="#ff4f00",  # Orange
+    fg_color="#ff4f00",
     text_color="#FFFFFF",
-    hover_color="#CC3F00", # Darker Orange
+    hover_color="#CC3F00",
     command=start_domain_checks_command,
-    font=("Arial", 12) # Added font
+    font=("Arial", 12)
 )
-button_start.pack(pady=6, padx=0, fill='x') # Adjusted padding
+button_start.pack(pady=6, padx=0, fill='x')
 
 button_stop = customtkinter.CTkButton(
-    master=left_frame, # Changed master
+    master=left_frame,
     text="Stop Checking",
-    fg_color="#ff0000",  # Red
+    fg_color="#ff0000",
     text_color="#FFFFFF",
-    hover_color="#CC0000", # Darker Red
+    hover_color="#CC0000",
     command=stop_domain_checks_command,
-    font=("Arial", 12) # Added font
+    font=("Arial", 12)
 )
-button_stop.pack(pady=6, padx=0, fill='x') # Adjusted padding
+button_stop.configure(state="disabled")
+button_stop.pack(pady=6, padx=0, fill='x')
 
 # Placeholder for Settings and Help buttons (in left_frame)
 
@@ -592,26 +756,26 @@ powered_by_label = customtkinter.CTkLabel(
     master=left_frame,
     text="Powered By MaximiseAI",
     font=powered_by_font,
-    text_color="#ff4f00"  # Orange
+    text_color="#ff4f00"
 )
-# Pack to the bottom, after a flexible space if other elements are packed with expand=True above it.
-# For now, direct pack to bottom. If left_frame grows, it stays at bottom.
 powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 
 
 # --- Output Area (now in top_right_frame) ---
 output_textbox = customtkinter.CTkTextbox(
-    master=top_right_frame, # New master: top_right_frame
+    master=top_right_frame,
     text_color="#FFFFFF",
     fg_color="#1c1c1c",
     border_width=2,
     border_color="#333333"
 )
-# Initial state is disabled, will be enabled by functions when inserting text
 output_textbox.configure(state="disabled")
-# Configure a default error tag for messages not otherwise tagged
-output_textbox.tag_config("error_domain", foreground="#F39C12") # Orange/Yellow for errors
-output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0) # Adjusted packing
+output_textbox.tag_config("error_domain", foreground="#F39C12")
+output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+
+    # Log initial config load status message if any
+    if load_status_message:
+        log_message(load_status_message, "error_domain")
 
 # Start the CustomTkinter main loop
 app.mainloop()
