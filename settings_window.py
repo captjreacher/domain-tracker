@@ -4,10 +4,11 @@ from config_utils import load_config, save_config
 class SettingsWindow(customtkinter.CTkToplevel):
     def __init__(self, master, *args, **kwargs):
         super().__init__(master, *args, **kwargs)
+        print("DEBUG: SettingsWindow __init__ started")
         self.title("Settings")
         self.geometry("700x500") # Increased size for more content
 
-        self.config_data = load_config()
+        self.config_data, _ = load_config() # Adjusted to unpack tuple, ignore message here
         self.unsaved_changes = False # Track unsaved changes
         self.settings_saved_successfully = False # Flag for main app to check
 
@@ -33,6 +34,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         customtkinter.CTkButton(add_tld_frame, text="Add TLD Preset", width=120, command=self._add_tld_preset).pack(side="left")
 
         self._display_tld_presets()
+        print("DEBUG: SettingsWindow: TLD section created")
 
         # --- 'Number of Domains to Return' Presets Management ---
         num_section_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
@@ -53,6 +55,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         customtkinter.CTkButton(add_num_preset_frame, text="Add Preset", width=100, command=self._add_num_preset).pack(side="left")
 
         self._display_num_presets()
+        print("DEBUG: SettingsWindow: Number Presets section created")
 
         # --- Default Preferences Management ---
         defaults_section_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
@@ -86,6 +89,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.default_num_domains_combobox.pack(side="left", expand=True, fill="x")
 
         self._update_default_preference_comboboxes()
+        print("DEBUG: SettingsWindow: Defaults section created")
 
         # --- Action Buttons Frame ---
         action_buttons_frame = customtkinter.CTkFrame(self) # Placed in self, not main_frame, to be at bottom
@@ -96,9 +100,11 @@ class SettingsWindow(customtkinter.CTkToplevel):
 
         self.close_button = customtkinter.CTkButton(action_buttons_frame, text="Close", command=self.close_window)
         self.close_button.pack(side="right", padx=(5,0), expand=True)
+        print("DEBUG: SettingsWindow: Action Buttons created")
 
         # Handle window close event
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
+        print("DEBUG: SettingsWindow __init__ finished successfully")
 
     def _display_tld_presets(self):
         # Clear existing widgets
