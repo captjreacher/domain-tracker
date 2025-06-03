@@ -615,3 +615,4 @@ output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0) # Adju
 
 # Start the CustomTkinter main loop
 app.mainloop()
+
