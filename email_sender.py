@@ -58,7 +58,7 @@ def check_domain(name):
     for tld in tlds:
         full_name = f"{name}.{tld}"
         base_tld_variations.append(full_name)
-
+    
     suffixes = ["-pro", "-io", "-tech"]
     final_variations = list(base_tld_variations)
     for base_variation in base_tld_variations:
@@ -74,7 +74,7 @@ def check_domain(name):
             print(f"  [+] Available: {domain_name_to_check} ({status_msg})")
         else:
             print(f"  [-] Not Available/Error: {domain_name_to_check} ({status_msg})")
-
+    
     actually_available_domains = [d for d, avail, s in domain_check_results if avail]
 
     if actually_available_domains:
@@ -84,7 +84,7 @@ def check_domain(name):
         print(f"\nNo variations of '{name}' found available with current checks.")
         # Optionally send email for no results if desired
         # send_email(user_email, f"Domain Check Results for '{name}' - None Available", domain_check_results)
-
+    
     return domain_check_results
 
 def send_email(receiver_email, subject, results):
@@ -119,7 +119,7 @@ def periodic_task():
                     all_results_summary.append(f"{domain_base_name} (None available or all failed)")
             else:
                 all_results_summary.append(f"{domain_base_name} (No results from check_domain)")
-
+        
         if all_results_summary:
             print(f"Periodic task summary: {'; '.join(all_results_summary)}")
         else:

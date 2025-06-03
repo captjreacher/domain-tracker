@@ -85,6 +85,6 @@ if __name__ == '__main__':
     # else:
     #    print("Modification NOT verified.")
     # # Revert change for consistency if other tests depend on original config.json
-    # config["user_preferences"]["default_num_domains_limit"] = 10
+    # config["user_preferences"]["default_num_domains_limit"] = 10 
     # save_config(config)
     # print("\nReverted 'default_num_domains_limit' to original for next runs.")

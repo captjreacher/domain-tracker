@@ -31,64 +31,82 @@ def is_domain_available(domain_name):
     if response.status_code in [200, 201]:
         return (True, "Available")
     else:
+        # The is_domain_available function might be called with additional args in future:
+        # is_domain_available(domain_name, registrar_choice, config)
         return (False, f"Failed: HTTP {response.status_code}")
 
-def check_domain(base_keyword, tlds_str, suffixes_str, max_available_to_find=0):
+SYSTEM_MAX_VARIATIONS_PER_KEYWORD = 500 # System-level limit
+
+def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str, 
+                 max_available_to_find=0, registrar_choice=None, config=None):
     """
-    Generates domain variations and checks their availability.
-    Yields tuples: (variation, available, status_msg).
+    Generates domain variations based on prefixes, a base keyword, multiple suffixes, and extensions.
+    Checks their availability and yields tuples: (variation, available, status_msg).
     Stops if max_available_to_find (for available domains) is reached for the keyword.
-    A value of 0 or less for max_available_to_find means no limit.
+    Also stops if SYSTEM_MAX_VARIATIONS_PER_KEYWORD is reached for the keyword.
+    A value of 0 or less for max_available_to_find means no limit for user.
+    registrar_choice and config are for future use with live APIs.
     """
-    if not base_keyword:
+    if not base_keyword.strip():
         return
 
+    parsed_prefixes = [p.strip() for p in prefixes_str.split(',') if p.strip()]
+    if not parsed_prefixes: 
+        parsed_prefixes = [""] # Ensure at least one iteration for no prefix case
+
+    parsed_suffixes = [s.strip() for s in suffixes_str.split(',') if s.strip()]
+    if not parsed_suffixes: 
+        parsed_suffixes = [""] # Ensure at least one iteration for no suffix case
+    
+    parsed_extensions = [ext.strip() for ext in extensions_str.split(',') if ext.strip()]
+    if not parsed_extensions:
+        parsed_extensions = ["com", "net", "org"] # Default extensions
+
     available_found_count = 0
-    tlds = [tld.strip() for tld in tlds_str.split(',') if tld.strip()]
-    if not tlds:
-        tlds = ["com", "net", "org"]
+    variations_checked_count = 0
 
-    raw_suffixes = [suffix.strip() for suffix in suffixes_str.split(',') if suffix.strip()]
-    suffixes = []
-    for s in raw_suffixes:
-        if s and not s.startswith("-"):
-            suffixes.append("-" + s)
-        elif s:
-            suffixes.append(s)
+    for prefix_part in parsed_prefixes:
+        for suffix_part in parsed_suffixes:
+            current_name_parts = []
+            if prefix_part:
+                current_name_parts.append(prefix_part)
+            current_name_parts.append(base_keyword)
+            if suffix_part:
+                current_name_parts.append(suffix_part)
+            
+            name_core = "".join(current_name_parts) # Assumes hyphens are part of input
 
-    base_tld_variations = [] # To store base .tld variations to append suffixes to them
+            for ext_part in parsed_extensions:
+                if variations_checked_count >= SYSTEM_MAX_VARIATIONS_PER_KEYWORD:
+                    # print(f"DEBUG: System max variations ({SYSTEM_MAX_VARIATIONS_PER_KEYWORD}) reached for {base_keyword}")
+                    # Yield a more distinct tuple for system limit: ("system_limit", base_keyword, message_string)
+                    yield ("system_limit", base_keyword, f"Checked {variations_checked_count} variations for '{base_keyword}'. System limit reached.")
+                    return
 
-    # First pass: TLDs only
-    for tld in tlds:
-        current_domain_to_check = f"{base_keyword}.{tld}"
-        base_tld_variations.append(current_domain_to_check) # Store for suffix pass
+                domain_to_check = f"{name_core}.{ext_part}"
+                # Handle cases like user typing ".com" instead of "com"
+                if ext_part.startswith(".") and name_core.endswith(ext_part.lstrip(".")): # Avoids "name..com"
+                    pass # This case is tricky; f-string already handles it.
+                elif ext_part.startswith("."):
+                     domain_to_check = f"{name_core}{ext_part}"
 
-        is_avail, status_msg = is_domain_available(current_domain_to_check)
-        if is_avail:
-            available_found_count += 1
-            yield (current_domain_to_check, True, status_msg)
-            if max_available_to_find > 0 and available_found_count >= max_available_to_find:
-                # print(f"DEBUG: Reached max available ({max_available_to_find}) for {base_keyword} after TLD check.")
-                return # Stop processing for this base_keyword
-        else:
-            yield (current_domain_to_check, False, status_msg)
 
-    # Second pass: Suffixes (applied to each base_tld_variation)
-    for base_tld_name in base_tld_variations:
-        for suffix in suffixes:
-            if suffix: # Ensure suffix is not empty
-                current_domain_to_check = f"{base_tld_name}{suffix}"
-                is_avail, status_msg = is_domain_available(current_domain_to_check)
+                variations_checked_count += 1
+                
+                # Call is_domain_available, potentially passing registrar_choice and config in future
+                is_avail, status_msg = is_domain_available(domain_to_check) 
+                                                           # registrar_choice, config)
+                
                 if is_avail:
                     available_found_count += 1
-                    yield (current_domain_to_check, True, status_msg)
+                    yield (domain_to_check, True, status_msg)
                     if max_available_to_find > 0 and available_found_count >= max_available_to_find:
-                        # print(f"DEBUG: Reached max available ({max_available_to_find}) for {base_keyword} after suffix check.")
-                        return # Stop processing for this base_keyword
+                        # print(f"DEBUG: User max available ({max_available_to_find}) reached for {base_keyword}")
+                        return 
                 else:
-                    yield (current_domain_to_check, False, status_msg)
+                    yield (domain_to_check, False, status_msg)
 
-def send_email(sender_email_addr, sender_password, recipient_email_addr,
+def send_email(sender_email_addr, sender_password, recipient_email_addr, 
                subject, body, smtp_server_host, smtp_server_port=465):
     """
     Sends an email using SMTP_SSL.
