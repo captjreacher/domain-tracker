@@ -151,5 +151,3 @@ def send_email(sender_email_addr, sender_password, recipient_email_addr,
     except Exception as e:
         print(f"Error sending email through backend_logic: {e}")
         return False
-
-[end of backend_logic.py]
