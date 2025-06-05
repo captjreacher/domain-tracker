@@ -474,7 +474,6 @@ output_textbox = customtkinter.CTkTextbox(
     master=top_right_frame,
     text_color="#FFFFFF",
     fg_color="#2B2B2B",
-
     border_width=2,
     border_color="#333333",
     wrap="word"
@@ -484,7 +483,6 @@ output_textbox.tag_config("unavailable_domain", foreground="#E74C3C")
 output_textbox.tag_config("error_domain", foreground="#E74C3C")
 output_textbox.tag_config("warning_message", foreground="#FFA500")
 output_textbox.tag_config("log_default", foreground="#FFFFFF")
-
 output_textbox.configure(state="disabled")
 output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
