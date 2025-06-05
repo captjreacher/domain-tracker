@@ -110,7 +110,6 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                 current_name_parts.append(current_base_keyword_variant) # Use the variant
                 if suffix_part: current_name_parts.append(suffix_part)
                 name_core = "".join(current_name_parts)
-
                 for ext_part in parsed_extensions:
                     if stop_event and stop_event.is_set():
                         yield ("stopped", None, "Domain checking was stopped by the user.")
@@ -127,7 +126,6 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         pass
                     elif ext_part.startswith("."):
                          domain_to_check = f"{name_core}{ext_part}"
-
                     variations_checked_count += 1
                     is_avail, status_msg = is_domain_available(domain_to_check)
 
