@@ -39,7 +39,7 @@ This document provides a detailed design specification for the DotcomSeekr appli
 **2.2. User Interface (GUI) - DotcomSeekr Application**
     2.2.1. **Technology:** Desktop application built using Python and the CustomTkinter library.
     2.2.2. **Branding:**
-        2.2.2.1. Application window title: "DotcomSeekr Domain Tool".
+        2.2.2.1. Application window title: "DotcomSeekr".
         2.2.2.2. A placeholder for a "DotcomSeekr" logo displayed in the UI (bottom-center box area).
         2.2.2.3. Footer text "Powered By MaximiseAI" displayed in the left panel, styled with Poppins Light font (or fallback), size 10, bold, and color #ff4f00.
     2.2.3. **Layout (as of last implemented state):**
@@ -102,7 +102,7 @@ This document provides a detailed design specification for the DotcomSeekr appli
 
 **3. Architecture Overview**
 -----------------------
-    - **Presentation Tier (GUI):** `domain_checker_gui.py` (CustomTkinter). Handles UI, user input, event callbacks, and calls to the backend. Uses threading and queues for non-blocking operations.
+    - **Presentation Tier (GUI):** `dotcomseekr_gui.py` (CustomTkinter). Handles UI, user input, event callbacks, and calls to the backend. Uses threading and queues for non-blocking operations.
     - **Business Logic Tier (Backend):** `backend_logic.py`. Contains domain generation (`check_domain`), mock availability check (`is_domain_available`), and a basic `send_email` function.
     - **Configuration Management:** `config_utils.py` and `config.json`.
 
@@ -128,7 +128,7 @@ The application was developed iteratively through a conversational process with 
 
 6. Key Files Inventory
 ----------------------
-*   `domain_checker_gui.py`: Main GUI application script.
+*   `dotcomseekr_gui.py`: Main GUI application script.
 *   `backend_logic.py`: Core domain processing logic.
 *   `config_utils.py`: Utilities for `config.json`.
 *   `config.json`: Application settings, presets, FAQs.
