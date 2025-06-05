@@ -306,12 +306,10 @@ def process_results_queue(results_queue):
         show_only_available = filter_available_switch_var.get() == 1
         item = results_queue.get_nowait()
         item_type, data = item if item else (None, None)
-
         if item is None or item_type == "stopped":
             if item_type == "stopped":
                 _, _, message = data if data and len(data) == 3 else (None, None, "Operation stopped.")
                 log_message(message, "error_domain")
-
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
@@ -343,8 +341,6 @@ def process_results_queue(results_queue):
             log_message(summary_message.replace("LOG: ",""), tag="available_domain") # Use success-like, remove auto-prefix
             # Also print to console for clarity
             print("\n" + summary_message + "\n")
-
-
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
