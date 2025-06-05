@@ -67,6 +67,9 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     Checks their availability and yields tuples: (variation, available, status_msg).
     """
     if not base_keyword.strip():
+        # Ensure counters are initialized if returning early, though they won't be used for summary
+        # variations_checked_count = 0
+        # available_found_count = 0
         return
 
     original_user_keyword = base_keyword.strip() # The keyword as entered by user
@@ -107,7 +110,6 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                 current_name_parts.append(current_base_keyword_variant) # Use the variant
                 if suffix_part: current_name_parts.append(suffix_part)
                 name_core = "".join(current_name_parts)
-
                 for ext_part in parsed_extensions:
                     if stop_event and stop_event.is_set():
                         yield ("stopped", None, "Domain checking was stopped by the user.")
@@ -115,6 +117,8 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
                     if variations_checked_count >= SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP:
                         yield ("system_limit", original_user_keyword, f"Checked {variations_checked_count} variations for the keyword group starting with '{original_user_keyword}'. System limit reached.")
+                        # Yield summary before returning due to system limit
+                        yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
                         return
 
                     domain_to_check = f"{name_core}.{ext_part}"
@@ -122,7 +126,6 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         pass
                     elif ext_part.startswith("."):
                          domain_to_check = f"{name_core}{ext_part}"
-
                     variations_checked_count += 1
                     is_avail, status_msg = is_domain_available(domain_to_check)
 
@@ -131,9 +134,14 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         yield (domain_to_check, True, status_msg)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             # This limit applies to the entire group of keywords derived from original_user_keyword
+                            # Yield summary before returning due to max_available_to_find limit
+                            yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
                             return
                     else:
                         yield (domain_to_check, False, status_msg)
+
+    # If the loops complete without being stopped or hitting limits early for this keyword group
+    yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
 
 def send_email(sender_email_addr, sender_password, recipient_email_addr,
                subject, body, smtp_server_host, smtp_server_port=465):
