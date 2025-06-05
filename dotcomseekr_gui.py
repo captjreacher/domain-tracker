@@ -180,7 +180,7 @@ toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
 
-right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
+right_frame = = customtkinter.CTkFrame(app, fg_color="transparent", width=TARGET_PANEL_WIDTH + 20)
 right_frame.pack(side="right", fill="y", expand=False, padx=(0, 10), pady=(10,10), width=TARGET_PANEL_WIDTH + 20)
 right_frame.grid_rowconfigure(0, weight=0)
 right_frame.grid_rowconfigure(1, weight=1)
