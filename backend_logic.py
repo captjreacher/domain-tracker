@@ -91,6 +91,9 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice=None, config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0):
     if not base_keyword.strip():
+        # Ensure counters are initialized if returning early, though they won't be used for summary
+        # variations_checked_count = 0
+        # available_found_count = 0
         return
 
     original_user_keyword = base_keyword.strip()
@@ -172,6 +175,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
                     if variations_checked_count >= SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP:
                         yield ("system_limit", original_user_keyword, f"Checked {variations_checked_count} variations for the keyword group starting with '{original_user_keyword}'. System limit reached.")
+
                         yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
                         return
 

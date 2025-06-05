@@ -302,12 +302,10 @@ def process_results_queue(results_queue):
         show_only_available = filter_available_switch_var.get() == 1
         item = results_queue.get_nowait()
         item_type, data = item if item else (None, None)
-
         if item is None or item_type == "stopped":
             if item_type == "stopped":
                 _, _, message = data if data and len(data) == 3 else (None, None, "Operation stopped.")
                 log_message(message, "error_domain")
-
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
@@ -356,7 +354,6 @@ def start_domain_checks_command():
     joiner_before_kw_state = app.joiner_before_var.get()
     joiner_after_kw_state = app.joiner_after_var.get()
     joiner_both_kw_state = app.joiner_both_var.get()
-
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
     button_start.configure(state="disabled", text="Checking...")
