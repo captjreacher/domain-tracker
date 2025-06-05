@@ -80,13 +80,17 @@ collapse_expand_button = None
 
 # Set window title
 app.title("DotcomSeekr")
-app.geometry("1200x700")
+app.geometry("750x550")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
 app.settings_window = None
 app.help_window = None
 app.stop_event = None
+app.joiner_var = customtkinter.StringVar(master=app, value="n/a")
+app.joiner_before_var = customtkinter.IntVar(master=app, value=0)
+app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
+app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 
 # --- Load Configuration ---
 config_data, load_status_message = load_config()
@@ -180,8 +184,8 @@ toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
 
-right_frame = = customtkinter.CTkFrame(app, fg_color="transparent", width=TARGET_PANEL_WIDTH + 20)
-right_frame.pack(side="right", fill="y", expand=False, padx=(0, 10), pady=(10,10), width=TARGET_PANEL_WIDTH + 20)
+right_frame = customtkinter.CTkFrame(app, fg_color="transparent", width=TARGET_PANEL_WIDTH + 20)
+right_frame.pack(side="left", fill="y", expand=False, padx=(5, 10), pady=(10,10))
 right_frame.grid_rowconfigure(0, weight=0)
 right_frame.grid_rowconfigure(1, weight=1)
 right_frame.grid_rowconfigure(2, weight=0)
@@ -236,10 +240,12 @@ def display_formatted_result(domain_name, is_available, status_msg):
     output_textbox.see("end")
     output_textbox.configure(state="disabled")
 
-def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str, results_queue, stop_event):
+def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
+                               joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
+                               results_queue, stop_event):
     aggregated_total_checked = 0
     aggregated_total_available = 0
-    max_to_find_overall = 0 # Will be set by the first keyword's max_to_find
+    max_to_find_overall = 0
 
     try:
         max_results_str = entry_max_results.get().strip()
@@ -247,8 +253,6 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
         if not max_results_str.isdigit() or int(max_results_str) < 0:
              results_queue.put(("info", f"LOG: Warning: Invalid 'Max Results' value '{max_results_str}'. Finding all available per keyword."))
 
-        # The original keywords_str from GUI might be comma-separated
-        # backend_logic.check_domain now handles one base_keyword at a time (plus its smart variations)
         individual_keywords = [kw.strip() for kw in keywords_str.split(',') if kw.strip()]
         if not individual_keywords:
             results_queue.put(("info", "LOG: Please enter at least one base keyword."))
@@ -261,14 +265,17 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
 
             results_queue.put(("info", f"LOG: --- Processing keyword: {keyword_from_gui} (Max available for this group: {max_to_find_overall if max_to_find_overall > 0 else 'All'}) ---"))
 
-            # check_domain now yields individual domains, system_limit, keyword_group_summary, or stopped
             for item_from_backend in check_domain(
                 prefixes_str=prefixes_str,
-                base_keyword=keyword_from_gui, # Pass one keyword at a time
+                base_keyword=keyword_from_gui,
                 suffixes_str=suffixes_str,
                 extensions_str=tlds_str,
-                max_available_to_find=max_to_find_overall, # This limit applies across smart variations for this one GUI keyword
-                stop_event=stop_event):
+                max_available_to_find=max_to_find_overall,
+                stop_event=stop_event,
+                joiner_char=joiner_char,
+                joiner_before_kw=joiner_before_state,
+                joiner_after_kw=joiner_after_state,
+                joiner_both_kw=joiner_both_state):
 
                 item_type = item_from_backend[0]
 
@@ -276,30 +283,19 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                     _, _, stats_dict = item_from_backend
                     aggregated_total_checked += stats_dict["total_checked"]
                     aggregated_total_available += stats_dict["available_found"]
-                    # Optionally log per-keyword-group summary if desired
-                    # results_queue.put(("info", f"LOG: Summary for '{_}' - Checked: {stats_dict['total_checked']}, Found: {stats_dict['available_found']}"))
-                elif item_type == "system_limit":
-                    results_queue.put(item_from_backend) # Pass it on
-                elif item_type == "stopped":
-                    results_queue.put(item_from_backend)
-                    return
-                else: # Assumed to be (domain, available, status)
-                    results_queue.put(("result", item_from_backend))
+                elif item_type == "system_limit": results_queue.put(item_from_backend)
+                elif item_type == "stopped": results_queue.put(item_from_backend); return
+                else: results_queue.put(("result", item_from_backend))
 
-                if stop_event.is_set():
-                    results_queue.put(("stopped", None, "Domain checking was stopped by the user."))
-                    return
-            # results_queue.put(("info", f"LOG: --- Finished processing for keyword: {keyword_from_gui} ---")) # This might be too verbose now
+                if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
 
         if not stop_event.is_set():
             results_queue.put(("final_summary", {"max_records_setting": max_to_find_overall,
                                                  "total_checked_overall": aggregated_total_checked,
                                                  "total_available_overall": aggregated_total_available}))
             results_queue.put(("info", "LOG: --- All checks complete ---"))
-    except Exception as e:
-        results_queue.put(("info", f"LOG: Error in checking thread: {str(e)}"))
-    finally:
-        results_queue.put(None)
+    except Exception as e: results_queue.put(("info", f"LOG: Error in checking thread: {str(e)}"))
+    finally: results_queue.put(None)
 
 def process_results_queue(results_queue):
     try:
@@ -318,13 +314,13 @@ def process_results_queue(results_queue):
                 log_message("Checks stopped. Email notification skipped.", "error_domain")
             return
 
-        if item_type == "info": # General info, or log messages prefixed with LOG:
-            log_message(data.replace("LOG: ", ""), "log_default") # Remove prefix for display
+        if item_type == "info":
+            log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
             domain, available, status = data
             if not (show_only_available and not available): display_formatted_result(domain, available, status)
         elif item_type == "system_limit":
-            original_keyword, limit_message = data[1], data[2] # Unpack correctly
+            original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
         elif item_type == "email_process_complete":
             button_start.configure(state="normal", text="Start Checking"); return
@@ -338,9 +334,9 @@ def process_results_queue(results_queue):
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}"
             )
-            log_message(summary_message.replace("LOG: ",""), tag="available_domain") # Use success-like, remove auto-prefix
-            # Also print to console for clarity
+            log_message(summary_message.replace("LOG: ",""), tag="available_domain")
             print("\n" + summary_message + "\n")
+
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
@@ -353,13 +349,23 @@ def start_domain_checks_command():
     keywords_str = entry_keywords.get()
     tlds_str = entry_tlds.get()
     suffixes_str = entry_suffixes.get()
+
+    joiner_char = app.joiner_var.get()
+    joiner_before_kw_state = app.joiner_before_var.get()
+    joiner_after_kw_state = app.joiner_after_var.get()
+    joiner_both_kw_state = app.joiner_both_var.get()
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
     button_start.configure(state="disabled", text="Checking...")
     button_stop.configure(state="normal", text="Stop Checking")
     app.stop_event = threading.Event()
     results_q = queue.Queue()
-    thread = threading.Thread( target=domain_check_thread_target, args=(prefixes_str, keywords_str, tlds_str, suffixes_str, results_q, app.stop_event), daemon=True )
+    thread = threading.Thread(
+        target=domain_check_thread_target,
+        args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
+              joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
+              results_q, app.stop_event),
+        daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
 
@@ -411,6 +417,31 @@ label_tlds.pack(side="left", padx=(0,5))
 entry_tlds = customtkinter.CTkEntry( master=tld_frame, placeholder_text="e.g., com, net, org, io (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_tlds.pack(side="left", expand=True, fill="x")
 Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'.", app)
+
+# --- Joiners UI Elements ---
+joiner_main_frame = customtkinter.CTkFrame(master=seek_params_group_frame, fg_color="transparent")
+joiner_main_frame.pack(pady=5, padx=10, fill='x', anchor='w')
+joiner_selection_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
+joiner_selection_frame.pack(fill='x', pady=(0, 5))
+label_joiner = customtkinter.CTkLabel(master=joiner_selection_frame, text="Joiner:", width=80, text_color="#FFFFFF")
+label_joiner.pack(side="left", padx=(0,5))
+joiner_values = ["n/a", "-", "_"]
+combobox_joiner = customtkinter.CTkComboBox(master=joiner_selection_frame, values=joiner_values, variable=app.joiner_var)
+combobox_joiner.pack(side="left", expand=True, fill="x")
+Tooltip(combobox_joiner, "Select a character to join parts of the domain name.", app)
+joiner_position_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
+joiner_position_frame.pack(fill='x', pady=(5,2))
+checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword", variable=app.joiner_before_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+checkbox_joiner_before.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_before, "Apply selected joiner before the keyword.", app)
+checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword", variable=app.joiner_after_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+checkbox_joiner_after.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_after, "Apply selected joiner after the keyword.", app)
+checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both", variable=app.joiner_both_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+checkbox_joiner_both.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_both, "Apply selected joiner both before AND after the keyword.", app)
+# --- End Joiners UI Elements ---
+
 max_results_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 max_results_frame.pack(pady=(10,2), padx=10, fill='x')
 label_max_results = customtkinter.CTkLabel( master=max_results_frame, text="Max Results:", text_color="#FFFFFF", width=80)
