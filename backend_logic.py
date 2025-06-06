@@ -86,6 +86,7 @@ COMMON_WILDCARD_WORDS = [
     'co', 'io', 'ly', 'tech', 'tv', 'web', 'net', 'org', 'art', 'buy',
     'club', 'dev', 'digital', 'live', 'pro', 'guru', 'global', 'guide'
 ]
+
 def generate_smart_keyword_variations(base_keyword):
     variations = {base_keyword}
     if "*" in base_keyword:
@@ -106,46 +107,75 @@ def generate_smart_keyword_variations(base_keyword):
     for vowel, replacement in vowel_map.items():
         if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
         if vowel in base_keyword: variations.add(base_keyword.replace(vowel, replacement, 1))
-=======
 
+    try:
+        # print(f"DEBUG: Calling Namecheap API: {api_endpoint} with params: {params}")
+        response = requests.get(api_endpoint, params=params, timeout=20)
+        response.raise_for_status()
+        # print(f"DEBUG: Namecheap API raw response: {response.text}")
+
+        root = ET.fromstring(response.content)
+        ns = {'namecheap': 'http://api.namecheap.com/xml.response'}
+        errors_element = root.find("namecheap:Errors", ns)
+        api_errors = errors_element.findall("namecheap:Error", ns) if errors_element is not None else []
+
+        if api_errors:
+            error_messages = [err.text for err in api_errors if err.text is not None]
+            return (False, f"Error: API - {', '.join(error_messages)}")
+
+        command_response = root.find("namecheap:CommandResponse", ns)
+        if command_response is None:
+            return (False, "Error: Invalid API response (CommandResponse missing).")
+
+        domain_check_result = command_response.find(f".//namecheap:DomainCheckResult[@Domain='{domain_name}']", ns)
+
+        if domain_check_result is None:
+            api_status_attr = root.get('Status', 'UNKNOWN')
+            if api_status_attr == "ERROR" and not api_errors:
+                 return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).")
+            return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}")
+
+        is_avail_str = domain_check_result.get("IsAvailable")
+
+        if is_avail_str == "true": return (True, "Available (Live Check)")
+        elif is_avail_str == "false": return (False, "Taken (Live Check)")
+        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}.")
+
+    except requests.exceptions.Timeout: return (False, "Error: Namecheap API request timed out.")
+    except requests.exceptions.HTTPError as http_err: return (False, f"Error: HTTP error {http_err.response.status_code} from Namecheap API - {http_err.response.text[:100]}...")
+    except requests.exceptions.RequestException as e: return (False, f"Error: Network request to Namecheap failed - {e}")
+    except ET.ParseError as e:
+        malformed_xml_snippet = response.text[:200] if 'response' in locals() and hasattr(response, 'text') else "N/A"
+        return (False, f"Error: Failed to parse Namecheap XML response - {e}. Snippet: {malformed_xml_snippet}...")
+    except Exception as e: return (False, f"Error: An unexpected error occurred during live check. Please check logs or consult support.")
+
+SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP = 1000
+MAX_SMART_KEYWORD_VARIATIONS = 10
+COMMON_WILDCARD_WORDS = [
+    'app', 'site', 'store', 'shop', 'online', 'best', 'top', 'new', 'my', 'get',
+    'co', 'io', 'ly', 'tech', 'tv', 'web', 'net', 'org', 'art', 'buy',
+    'club', 'dev', 'digital', 'live', 'pro', 'guru', 'global', 'guide'
+]
 def generate_smart_keyword_variations(base_keyword):
-    """Generates simple variations of a base keyword, including basic wildcard '*' expansion."""
-    variations = {base_keyword} # Use a set to avoid duplicates
-
+    variations = {base_keyword}
     if "*" in base_keyword:
         temp_wildcard_expansions = set()
         first_star_index = base_keyword.find("*")
-
         if first_star_index != -1:
             prefix_part = base_keyword[:first_star_index]
-            suffix_part = base_keyword[first_star_index+1:] # Part after the first star (handles if more stars exist)
-
-            # Replace with letters a-z
+            suffix_part = base_keyword[first_star_index+1:]
             for i in range(ord('a'), ord('z') + 1):
-                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS:
-                    break
+                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
                 temp_wildcard_expansions.add(prefix_part + chr(i) + suffix_part)
-
-            # Replace with common words
             for word in COMMON_WILDCARD_WORDS:
-                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS:
-                    break
+                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
                 temp_wildcard_expansions.add(prefix_part + word + suffix_part)
-
         variations.update(temp_wildcard_expansions)
-        # If a wildcard is present, only perform wildcard expansion for this base_keyword.
-        # Further smart variations (vowel swap, appends) will not be applied to the original wildcard keyword.
         return list(variations)[:MAX_SMART_KEYWORD_VARIATIONS]
-
-    # If no wildcard, proceed with existing vowel swap and append logic
-    # 1. Vowel substitutions (simple, first occurrence)
     vowel_map = {'a': 'e', 'e': 'i', 'i': 'y', 'o': 'u', 'u': 'oo'}
     for vowel, replacement in vowel_map.items():
         if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
-        if vowel in base_keyword:
-            variations.add(base_keyword.replace(vowel, replacement, 1))
-
-    # 2. Common appends
+        if vowel in base_keyword: variations.add(base_keyword.replace(vowel, replacement, 1))
     appends = ['s', 'ly', 'er', 'app', 'shop', 'store', 'online', '24', '365', '101', '247', '360']
     for item in appends:
         if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
@@ -236,8 +266,6 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         yield (domain_to_check, True, status_msg)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
-                            yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
-                            return
                     else:
                         yield (domain_to_check, False, status_msg)
 

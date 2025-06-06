@@ -98,7 +98,7 @@ if default_num_domains_limit_obj:
 else:
     default_num_domains_value = str(config_data.get('user_preferences', {}).get('default_num_domains_limit', 10))
 
-TARGET_PANEL_WIDTH = 120
+TARGET_PANEL_WIDTH = 180
 
 # --- Functions for GUI Logic ---
 def log_message(message, tag=None):
@@ -124,46 +124,24 @@ def toggle_left_panel_visibility():
         log_message("Left panel expanded.")
 
 def open_settings_window():
-    global app, config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+    global app # app is needed to set app.settings_window and as master
     if not SettingsWindow:
-        log_message("Error: SettingsWindow could not be imported.", "error_domain"); return
-    current_settings_window = app.settings_window
-    if current_settings_window is None or not current_settings_window.winfo_exists():
-        current_settings_window = SettingsWindow(app)
-        app.settings_window = current_settings_window
-        current_settings_window.grab_set()
-    else: current_settings_window.focus(); return
-    app.wait_window(current_settings_window)
-    if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
-        log_message("Settings saved. Reloading and applying changes...", "log_default")
-        config_data, reload_status_message = load_config()
-        if reload_status_message: log_message(reload_status_message, "error_domain")
+        log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
+        return
 
-        registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-        if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-        elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
-        if combobox_registrar: combobox_registrar.configure(values=registrar_names)
-
-        pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0])
-        if combobox_registrar: combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else registrar_names[0])
-
-        num_domains_presets_raw = config_data.get('num_domains_presets', [])
-        default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
-        default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
-        new_default_num_domains_value_str = "10"
-        if default_label_from_prefs:
-            limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_label_from_prefs), None)
-            if limit_obj: new_default_num_domains_value_str = str(limit_obj.get('value', 10))
-            elif default_num_limit_from_prefs is not None: new_default_num_domains_value_str = str(default_num_limit_from_prefs)
-        elif default_num_limit_from_prefs is not None: new_default_num_domains_value_str = str(default_num_limit_from_prefs)
-        elif num_domains_presets_raw: new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
-        default_num_domains_value = new_default_num_domains_value_str
-        if entry_max_results: entry_max_results.delete(0, "end"); entry_max_results.insert(0, default_num_domains_value)
-        default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
-        if entry_tlds: entry_tlds.delete(0, "end"); entry_tlds.insert(0, default_tlds_preset_string)
-        log_message("Configuration updated and applied to the GUI.", "log_default")
-    else: log_message("Settings window closed without saving changes.")
-    if app.settings_window and not app.settings_window.winfo_exists(): app.settings_window = None
+    # If window already exists and is open, just focus it
+    if app.settings_window is not None and app.settings_window.winfo_exists():
+        app.settings_window.focus()
+        app.settings_window.grab_set() # Ensure it's on top and modal
+    else:
+        try:
+            app.settings_window = SettingsWindow(app) # Pass app as master
+            app.settings_window.grab_set() # Make the window modal
+        except Exception as e:
+            log_message(f"Error opening SettingsWindow: {e}", "error_domain")
+            if app.settings_window: # Clean up if partially created
+                app.settings_window.destroy()
+                app.settings_window = None
 
 def open_help_window():
     global app
@@ -222,6 +200,7 @@ def display_formatted_result(domain_name, is_available, status_msg):
 
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
+                               registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, # Added Namecheap params
                                results_queue, stop_event):
     aggregated_total_checked = 0
     aggregated_total_available = 0
