@@ -292,8 +292,8 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.unsaved_changes = True # Mark change
 
 # No __main__ block for direct execution in this file
-                else:
-                    self.config_data['user_preferences']['default_num_domains_limit'] = 0
+        else:
+            self.config_data['user_preferences']['default_num_domains_limit'] = 0
             self.unsaved_changes = True
             self._display_num_presets()
             self._update_default_preference_comboboxes() # Update defaults combobox
