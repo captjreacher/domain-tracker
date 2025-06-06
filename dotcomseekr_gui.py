@@ -208,7 +208,7 @@ box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
 settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x")
-help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70"
+help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(pady=(5,5), padx=5, anchor="center", fill="x")
 logo_display_label = customtkinter.CTkLabel(master=box1_frame, text="[DotcomSeekr]", font=customtkinter.CTkFont(size=10, weight="normal"))
 logo_display_label.pack(pady=(10,5), padx=5, anchor="center")
