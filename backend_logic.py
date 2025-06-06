@@ -86,7 +86,6 @@ COMMON_WILDCARD_WORDS = [
     'co', 'io', 'ly', 'tech', 'tv', 'web', 'net', 'org', 'art', 'buy',
     'club', 'dev', 'digital', 'live', 'pro', 'guru', 'global', 'guide'
 ]
-
 def generate_smart_keyword_variations(base_keyword):
     variations = {base_keyword}
     if "*" in base_keyword:
@@ -107,6 +106,46 @@ def generate_smart_keyword_variations(base_keyword):
     for vowel, replacement in vowel_map.items():
         if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
         if vowel in base_keyword: variations.add(base_keyword.replace(vowel, replacement, 1))
+=======
+
+def generate_smart_keyword_variations(base_keyword):
+    """Generates simple variations of a base keyword, including basic wildcard '*' expansion."""
+    variations = {base_keyword} # Use a set to avoid duplicates
+
+    if "*" in base_keyword:
+        temp_wildcard_expansions = set()
+        first_star_index = base_keyword.find("*")
+
+        if first_star_index != -1:
+            prefix_part = base_keyword[:first_star_index]
+            suffix_part = base_keyword[first_star_index+1:] # Part after the first star (handles if more stars exist)
+
+            # Replace with letters a-z
+            for i in range(ord('a'), ord('z') + 1):
+                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS:
+                    break
+                temp_wildcard_expansions.add(prefix_part + chr(i) + suffix_part)
+
+            # Replace with common words
+            for word in COMMON_WILDCARD_WORDS:
+                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS:
+                    break
+                temp_wildcard_expansions.add(prefix_part + word + suffix_part)
+
+        variations.update(temp_wildcard_expansions)
+        # If a wildcard is present, only perform wildcard expansion for this base_keyword.
+        # Further smart variations (vowel swap, appends) will not be applied to the original wildcard keyword.
+        return list(variations)[:MAX_SMART_KEYWORD_VARIATIONS]
+
+    # If no wildcard, proceed with existing vowel swap and append logic
+    # 1. Vowel substitutions (simple, first occurrence)
+    vowel_map = {'a': 'e', 'e': 'i', 'i': 'y', 'o': 'u', 'u': 'oo'}
+    for vowel, replacement in vowel_map.items():
+        if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
+        if vowel in base_keyword:
+            variations.add(base_keyword.replace(vowel, replacement, 1))
+
+    # 2. Common appends
     appends = ['s', 'ly', 'er', 'app', 'shop', 'store', 'online', '24', '365', '101', '247', '360']
     for item in appends:
         if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
@@ -192,12 +231,13 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         else: # Just use the mock status for other registrars
                              status_msg = f"{mock_status_detail} ({registrar_choice})"
 
-
                     if is_avail:
                         available_found_count += 1
                         yield (domain_to_check, True, status_msg)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
+                            yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
+                            return
                     else:
                         yield (domain_to_check, False, status_msg)
 

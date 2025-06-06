@@ -292,3 +292,116 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.unsaved_changes = True # Mark change
 
 # No __main__ block for direct execution in this file
+                else:
+                    self.config_data['user_preferences']['default_num_domains_limit'] = 0
+            self.unsaved_changes = True
+            self._display_num_presets()
+            self._update_default_preference_comboboxes() # Update defaults combobox
+        else:
+            print(f"Number Preset '{preset_to_delete}' not found for deletion.")
+
+    def _edit_num_preset(self, preset_to_edit):
+        # Functionality deferred
+        print(f"TODO: Implement editing for Number preset: {preset_to_edit}")
+
+    def _update_default_preference_comboboxes(self):
+        # Update TLD Presets ComboBox
+        tld_presets = self.config_data.get('tlds_presets', [])
+        current_default_tld = self.config_data['user_preferences'].get('default_tlds_preset', "")
+        self.default_tld_combobox.configure(values=tld_presets if tld_presets else ["None"])
+        if current_default_tld in tld_presets:
+            self.default_tld_combobox.set(current_default_tld)
+        elif tld_presets:
+            self.default_tld_combobox.set(tld_presets[0]) # Default to first if current is invalid
+            self.config_data['user_preferences']['default_tlds_preset'] = tld_presets[0] # Update config
+            self.unsaved_changes = True
+        else:
+            self.default_tld_combobox.set("None")
+            self.config_data['user_preferences']['default_tlds_preset'] = "" # Update config
+            self.unsaved_changes = True
+
+
+        # Update Number of Domains Presets ComboBox
+        num_presets = self.config_data.get('num_domains_presets', [])
+        num_preset_labels = [p['label'] for p in num_presets] if num_presets else ["None"]
+        current_default_value = self.config_data['user_preferences'].get('default_num_domains_limit', 0)
+
+        self.default_num_domains_combobox.configure(values=num_preset_labels)
+
+        current_default_label = "None"
+        found_current = False
+        for preset in num_presets:
+            if preset['value'] == current_default_value:
+                current_default_label = preset['label']
+                found_current = True
+                break
+
+        if found_current:
+            self.default_num_domains_combobox.set(current_default_label)
+        elif num_presets: # Current default value not found, set to first preset
+            self.default_num_domains_combobox.set(num_presets[0]['label'])
+            self.config_data['user_preferences']['default_num_domains_limit'] = num_presets[0]['value']
+            self.unsaved_changes = True
+        else: # No presets
+            self.default_num_domains_combobox.set("None")
+            self.config_data['user_preferences']['default_num_domains_limit'] = 0
+            self.unsaved_changes = True
+
+    def _on_default_tld_selected(self, selected_tld_preset):
+        if selected_tld_preset == "None":
+            self.config_data['user_preferences']['default_tlds_preset'] = ""
+        else:
+            self.config_data['user_preferences']['default_tlds_preset'] = selected_tld_preset
+        self.unsaved_changes = True
+        print(f"Default TLD preset changed to: {selected_tld_preset}")
+
+    def _on_default_num_domains_selected(self, selected_label):
+        if selected_label == "None":
+            self.config_data['user_preferences']['default_num_domains_limit'] = 0
+        else:
+            for preset in self.config_data['num_domains_presets']:
+                if preset['label'] == selected_label:
+                    self.config_data['user_preferences']['default_num_domains_limit'] = preset['value']
+                    break
+        self.unsaved_changes = True
+        print(f"Default num domains preset changed to: {selected_label}")
+
+
+    def save_settings(self):
+        feedback_label = None # Initialize feedback_label
+        try:
+            save_config(self.config_data)
+            self.unsaved_changes = False
+            self.settings_saved_successfully = True # Set flag
+            print("Settings saved successfully flag set to True.") # Debug print
+            # Add a temporary label for feedback
+            feedback_label = customtkinter.CTkLabel(self, text="Settings Saved!", fg_color="green", corner_radius=6)
+            feedback_label.place(relx=0.5, rely=0.95, anchor="center")
+            feedback_label.after(2000, feedback_label.destroy)
+        except Exception as e:
+            self.settings_saved_successfully = False # Ensure flag is false on error
+            print(f"Error saving settings: {e}")
+            # Optionally, show error to user in settings window
+            error_label = customtkinter.CTkLabel(self, text=f"Error saving: {e}", text_color="white", fg_color="red", corner_radius=6)
+            error_label.place(relx=0.5, rely=0.95, anchor="center")
+            error_label.after(3000, error_label.destroy)
+            # If feedback_label was created before error (not in this specific try/except structure, but good practice)
+            # if feedback_label:
+            #     feedback_label.destroy()
+
+    def close_window(self):
+        if self.unsaved_changes:
+            # Basic prompt, can be improved with a custom dialog later
+            # For now, just prints to console and closes.
+            # A real messagebox would be:
+            # from tkinter import messagebox
+            # if messagebox.askyesno("Unsaved Changes", "You have unsaved changes. Save before closing?"):
+            #     self.save_settings()
+            # else: # User chose not to save, or no changes
+            #     self.destroy()
+            print("Warning: Unsaved changes. Closing without saving.") # Placeholder
+        self.destroy()
+
+    def on_closing(self):
+        # Called when 'X' is clicked
+        self.close_window()
