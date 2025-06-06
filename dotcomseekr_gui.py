@@ -98,7 +98,7 @@ if default_num_domains_limit_obj:
 else:
     default_num_domains_value = str(config_data.get('user_preferences', {}).get('default_num_domains_limit', 10))
 
-TARGET_PANEL_WIDTH = 180
+TARGET_PANEL_WIDTH = 120
 
 # --- Functions for GUI Logic ---
 def log_message(message, tag=None):
