@@ -35,21 +35,12 @@ class Tooltip:
     def show_tooltip(self, event=None):
         if self.tooltip_label is not None and self.tooltip_label.winfo_exists():
             return
-
         x = self.widget.winfo_rootx()
         y = self.widget.winfo_rooty() + self.widget.winfo_height() + 2
-
         self.tooltip_label = customtkinter.CTkLabel(
-            master=self.master_for_tip_label,
-            text=self.text,
-            fg_color=("#DCE4EE", "#2B2B2B"),
-            text_color=("#1E1E1E", "#DCE4EE"),
-            corner_radius=3,
-            padx=5,
-            pady=3,
-            font=("Arial", 10),
-            wraplength=200
-        )
+            master=self.master_for_tip_label, text=self.text, fg_color=("#DCE4EE", "#2B2B2B"),
+            text_color=("#1E1E1E", "#DCE4EE"), corner_radius=3, padx=5, pady=3,
+            font=("Arial", 10), wraplength=200 )
         self.tooltip_label.place(x=x, y=y)
         self.tooltip_label.lift()
 
@@ -71,7 +62,6 @@ try:
 except Exception as e:
     print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
     powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
-
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
 # --- Global Panel State ---
@@ -80,7 +70,7 @@ collapse_expand_button = None
 
 # Set window title
 app.title("DotcomSeekr")
-app.geometry("750x550")
+app.geometry("700x500")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
@@ -95,7 +85,9 @@ app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 # --- Load Configuration ---
 config_data, load_status_message = load_config()
 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-if not registrar_names: registrar_names = ["Default Mock"]
+if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
 num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]
 if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"]
@@ -146,11 +138,15 @@ def open_settings_window():
         log_message("Settings saved. Reloading and applying changes...", "log_default")
         config_data, reload_status_message = load_config()
         if reload_status_message: log_message(reload_status_message, "error_domain")
+
         registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-        if not registrar_names: registrar_names = ["Default Mock"]
-        combobox_registrar.configure(values=registrar_names)
+        if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+        elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+        if combobox_registrar: combobox_registrar.configure(values=registrar_names)
+
         pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0])
-        combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else registrar_names[0])
+        if combobox_registrar: combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else registrar_names[0])
+
         num_domains_presets_raw = config_data.get('num_domains_presets', [])
         default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
         default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
@@ -162,9 +158,9 @@ def open_settings_window():
         elif default_num_limit_from_prefs is not None: new_default_num_domains_value_str = str(default_num_limit_from_prefs)
         elif num_domains_presets_raw: new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
         default_num_domains_value = new_default_num_domains_value_str
-        entry_max_results.delete(0, "end"); entry_max_results.insert(0, default_num_domains_value)
+        if entry_max_results: entry_max_results.delete(0, "end"); entry_max_results.insert(0, default_num_domains_value)
         default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
-        entry_tlds.delete(0, "end"); entry_tlds.insert(0, default_tlds_preset_string)
+        if entry_tlds: entry_tlds.delete(0, "end"); entry_tlds.insert(0, default_tlds_preset_string)
         log_message("Configuration updated and applied to the GUI.", "log_default")
     else: log_message("Settings window closed without saving changes.")
     if app.settings_window and not app.settings_window.winfo_exists(): app.settings_window = None
@@ -183,14 +179,12 @@ toggle_button_frame = customtkinter.CTkFrame( master=app, width=30, fg_color="tr
 toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
-
 right_frame = customtkinter.CTkFrame(app, fg_color="transparent", width=TARGET_PANEL_WIDTH + 20)
 right_frame.pack(side="left", fill="y", expand=False, padx=(5, 10), pady=(10,10))
 right_frame.grid_rowconfigure(0, weight=0)
 right_frame.grid_rowconfigure(1, weight=1)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
-
 logo_label = customtkinter.CTkLabel(master=right_frame, text="")
 try:
     logo_image_pil = Image.open("dotcomseekr-logo.png")
@@ -201,38 +195,24 @@ try:
     resized_logo_pil = logo_image_pil.resize((TARGET_PANEL_WIDTH, new_height), resampling_filter)
     logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(TARGET_PANEL_WIDTH, new_height))
     logo_label.configure(image=logo_ctk_image)
-except FileNotFoundError:
-    logo_label.configure(text="[Logo: dotcomseekr-logo.png not found]", text_color="gray50", font=("Arial", 8))
-except Exception as e:
-    logo_label.configure(text=f"[Error loading logo]", text_color="red", font=("Arial", 8))
-    print(f"Logo loading error: {e}")
+except FileNotFoundError: logo_label.configure(text="[Logo: dotcomseekr-logo.png not found]", text_color="gray50", font=("Arial", 8))
+except Exception as e: logo_label.configure(text=f"[Error loading logo]", text_color="red", font=("Arial", 8)); print(f"Logo loading error: {e}")
 logo_label.grid(row=0, column=0, sticky="ew", pady=(0,10), padx=0)
-
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=1, column=0, sticky="nsew", pady=(0,5))
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
-
 box1_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 box1_frame.pack(side="left", fill="both", expand=True, padx=(0,5), pady=0)
 box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
-
-# --- UI Elements in Box1 (Settings, Help, and New Logo Placeholder) ---
-settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window,
-                                          fg_color="#ff4f00", text_color="#FFFFFF",
-                                          font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00",
-                                          border_width=1, border_color="gray70")
+settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x")
-help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window,
-                                          fg_color="#ff4f00", text_color="#FFFFFF",
-                                          font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00",
-                                          border_width=1, border_color="gray70")
+help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70"
 help_faq_button.pack(pady=(5,5), padx=5, anchor="center", fill="x")
 logo_display_label = customtkinter.CTkLabel(master=box1_frame, text="[DotcomSeekr]", font=customtkinter.CTkFont(size=10, weight="normal"))
 logo_display_label.pack(pady=(10,5), padx=5, anchor="center")
 
-# --- Functions for GUI Logic (Continued) ---
 def display_formatted_result(domain_name, is_available, status_msg):
     output_textbox.configure(state="normal")
     tag_name = "available_domain" if is_available else ("error_domain" if "Failed: HTTP" in status_msg else "unavailable_domain")
@@ -246,39 +226,25 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
-
     try:
         max_results_str = entry_max_results.get().strip()
         max_to_find_overall = int(max_results_str) if max_results_str.isdigit() and int(max_results_str) >= 0 else 0
         if not max_results_str.isdigit() or int(max_results_str) < 0:
              results_queue.put(("info", f"LOG: Warning: Invalid 'Max Results' value '{max_results_str}'. Finding all available per keyword."))
-
         individual_keywords = [kw.strip() for kw in keywords_str.split(',') if kw.strip()]
         if not individual_keywords:
             results_queue.put(("info", "LOG: Please enter at least one base keyword."))
             results_queue.put(None); return
-
         for keyword_from_gui in individual_keywords:
-            if stop_event.is_set():
-                results_queue.put(("stopped", None, "Domain checking was stopped by the user."))
-                return
-
+            if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
             results_queue.put(("info", f"LOG: --- Processing keyword: {keyword_from_gui} (Max available for this group: {max_to_find_overall if max_to_find_overall > 0 else 'All'}) ---"))
-
             for item_from_backend in check_domain(
-                prefixes_str=prefixes_str,
-                base_keyword=keyword_from_gui,
-                suffixes_str=suffixes_str,
-                extensions_str=tlds_str,
-                max_available_to_find=max_to_find_overall,
-                stop_event=stop_event,
-                joiner_char=joiner_char,
-                joiner_before_kw=joiner_before_state,
-                joiner_after_kw=joiner_after_state,
-                joiner_both_kw=joiner_both_state):
-
+                prefixes_str=prefixes_str, base_keyword=keyword_from_gui, suffixes_str=suffixes_str, extensions_str=tlds_str,
+                max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
+                stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
+                joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
+                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox): # Pass NC params
                 item_type = item_from_backend[0]
-
                 if item_type == "keyword_group_summary":
                     _, _, stats_dict = item_from_backend
                     aggregated_total_checked += stats_dict["total_checked"]
@@ -286,9 +252,7 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 elif item_type == "system_limit": results_queue.put(item_from_backend)
                 elif item_type == "stopped": results_queue.put(item_from_backend); return
                 else: results_queue.put(("result", item_from_backend))
-
                 if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
-
         if not stop_event.is_set():
             results_queue.put(("final_summary", {"max_records_setting": max_to_find_overall,
                                                  "total_checked_overall": aggregated_total_checked,
@@ -309,11 +273,9 @@ def process_results_queue(results_queue):
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
-
             if item_type == "stopped" and email_notify_checkbox.get() == 1:
                 log_message("Checks stopped. Email notification skipped.", "error_domain")
             return
-
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
@@ -327,16 +289,13 @@ def process_results_queue(results_queue):
         elif item_type == "final_summary":
             stats = data
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
-            summary_message = (
-                f"RECONCILIATION (End of Run):\n"
+            summary_message = (f"RECONCILIATION (End of Run):\n"
                 f"- Max Records Setting (per keyword group): {stats['max_records_setting'] if stats['max_records_setting'] > 0 else 'All'}\n"
                 f"- Total Domains Processed (all keywords & variations): {stats['total_checked_overall']}\n"
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
-                f"- Total Not Available/Error: {not_available_count}"
-            )
+                f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
             print("\n" + summary_message + "\n")
-
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
@@ -349,11 +308,18 @@ def start_domain_checks_command():
     keywords_str = entry_keywords.get()
     tlds_str = entry_tlds.get()
     suffixes_str = entry_suffixes.get()
-
     joiner_char = app.joiner_var.get()
     joiner_before_kw_state = app.joiner_before_var.get()
     joiner_after_kw_state = app.joiner_after_var.get()
     joiner_both_kw_state = app.joiner_both_var.get()
+
+    registrar_choice = combobox_registrar.get()
+    user_prefs = config_data.get('user_preferences', {})
+    nc_api_user = user_prefs.get('namecheap_api_username', '')
+    nc_api_key = user_prefs.get('namecheap_api_key', '')
+    nc_client_ip = user_prefs.get('namecheap_client_ip', '')
+    nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
+
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
     button_start.configure(state="disabled", text="Checking...")
@@ -364,6 +330,7 @@ def start_domain_checks_command():
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
+              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
               results_q, app.stop_event),
         daemon=True )
     thread.start()
@@ -417,8 +384,6 @@ label_tlds.pack(side="left", padx=(0,5))
 entry_tlds = customtkinter.CTkEntry( master=tld_frame, placeholder_text="e.g., com, net, org, io (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_tlds.pack(side="left", expand=True, fill="x")
 Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'.", app)
-
-# --- Joiners UI Elements ---
 joiner_main_frame = customtkinter.CTkFrame(master=seek_params_group_frame, fg_color="transparent")
 joiner_main_frame.pack(pady=5, padx=10, fill='x', anchor='w')
 joiner_selection_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
@@ -440,8 +405,6 @@ Tooltip(checkbox_joiner_after, "Apply selected joiner after the keyword.", app)
 checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both", variable=app.joiner_both_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
 checkbox_joiner_both.pack(side="left", padx=5, expand=True)
 Tooltip(checkbox_joiner_both, "Apply selected joiner both before AND after the keyword.", app)
-# --- End Joiners UI Elements ---
-
 max_results_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 max_results_frame.pack(pady=(10,2), padx=10, fill='x')
 label_max_results = customtkinter.CTkLabel( master=max_results_frame, text="Max Results:", text_color="#FFFFFF", width=80)

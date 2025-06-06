@@ -6,14 +6,19 @@ CONFIG_FILE_PATH = "config.json"
 
 DEFAULT_CONFIG = {
   "registrars": [
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="}
+    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="},
+    {"name": "Namecheap API", "api_mock_url": "LIVE"} # Identifier for live API
   ],
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
   "faqs": [{"question": "Default Q", "answer": "Default A"}],
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
-    "default_num_domains_limit": 10
+    "default_num_domains_limit": 10,
+    "namecheap_api_key": "",
+    "namecheap_api_username": "",
+    "namecheap_client_ip": "",
+    "namecheap_use_sandbox": True
   }
 }
 
@@ -45,8 +50,27 @@ def load_config():
                 status_message += warning_msg + " "
 
         if updated:
-            status_message = (status_message if status_message else "") + "Config updated with default values for missing keys. Consider saving settings to persist them."
+            status_message = (status_message if status_message else "") + "Config updated with default values for missing top-level keys. "
             # Not saving automatically here to avoid unexpected writes. User can save via settings.
+
+        # Deep merge for user_preferences
+        if "user_preferences" in config_data and isinstance(config_data["user_preferences"], dict) and \
+           "user_preferences" in DEFAULT_CONFIG and isinstance(DEFAULT_CONFIG["user_preferences"], dict):
+
+            default_user_prefs = DEFAULT_CONFIG["user_preferences"]
+            loaded_user_prefs = config_data["user_preferences"]
+            user_prefs_updated = False
+            for pref_key, pref_default_value in default_user_prefs.items():
+                if pref_key not in loaded_user_prefs:
+                    loaded_user_prefs[pref_key] = pref_default_value
+                    user_prefs_updated = True
+                    warning_msg_pref = f"Warning: User preference key '{pref_key}' missing. Using default."
+                    print(warning_msg_pref)
+                    if status_message is None: status_message = ""
+                    status_message += warning_msg_pref + " "
+
+            if user_prefs_updated:
+                status_message = (status_message if status_message else "") + "User preferences updated with defaults. Consider saving settings."
 
         # Check for keys in config_data that are not in DEFAULT_CONFIG (optional, for stricter validation)
         # extra_keys = [key for key in config_data if key not in DEFAULT_CONFIG]
