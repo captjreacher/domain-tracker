@@ -202,6 +202,11 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, # Added Namecheap params
                                results_queue, stop_event):
+    print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
+    print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
+    print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
+    print(f"DEBUG domain_check_thread_target: nc_client_ip = '{nc_client_ip}'")
+    print(f"DEBUG domain_check_thread_target: nc_use_sandbox = {nc_use_sandbox}")
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -298,6 +303,12 @@ def start_domain_checks_command():
     nc_api_key = user_prefs.get('namecheap_api_key', '')
     nc_client_ip = user_prefs.get('namecheap_client_ip', '')
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
+
+    print(f"DEBUG start_domain_checks_command: registrar_choice = '{registrar_choice}'")
+    print(f"DEBUG start_domain_checks_command: nc_api_user = '{nc_api_user}'")
+    print(f"DEBUG start_domain_checks_command: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'") # Print only first 5 chars of key
+    print(f"DEBUG start_domain_checks_command: nc_client_ip = '{nc_client_ip}'")
+    print(f"DEBUG start_domain_checks_command: nc_use_sandbox = {nc_use_sandbox}")
 
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return

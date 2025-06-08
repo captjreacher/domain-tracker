@@ -39,10 +39,10 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
     }
 
     try:
-        # print(f"DEBUG: Calling Namecheap API: {api_endpoint} with params: {params}")
+        print(f"DEBUG: Calling Namecheap API: {api_endpoint} with params: {params}")
         response = requests.get(api_endpoint, params=params, timeout=20)
         response.raise_for_status()
-        # print(f"DEBUG: Namecheap API raw response: {response.text}")
+        print(f"DEBUG: Namecheap API raw response: {response.text}")
 
         root = ET.fromstring(response.content)
         ns = {'namecheap': 'http://api.namecheap.com/xml.response'}
@@ -117,6 +117,11 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None, # Added registrar_choice default
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
                  nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True):
+    print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
+    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
+    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'") # Print only first 5 chars
+    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
+    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
     if not base_keyword.strip(): return
 
     original_user_keyword = base_keyword.strip()
@@ -130,6 +135,12 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     available_found_count = 0
     variations_checked_count = 0
 
+    print(f"DEBUG check_domain: Condition part 1 (registrar_choice == 'Namecheap API'): {registrar_choice == 'Namecheap API'}")
+    print(f"DEBUG check_domain: Condition part 2 (bool(nc_api_key)): {bool(nc_api_key)}")
+    print(f"DEBUG check_domain: Condition part 3 (bool(nc_api_user)): {bool(nc_api_user)}")
+    print(f"DEBUG check_domain: Condition part 4 (bool(nc_client_ip)): {bool(nc_client_ip)}")
+    overall_condition = registrar_choice == "Namecheap API" and nc_api_key and nc_api_user and nc_client_ip
+    print(f"DEBUG check_domain: Overall condition for live check: {overall_condition}")
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
 
     for current_base_keyword_variant in keywords_to_process:

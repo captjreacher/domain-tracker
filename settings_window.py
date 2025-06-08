@@ -11,7 +11,6 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.config_data, _ = load_config()
         self.unsaved_changes = False
         self.settings_saved_successfully = False
-        # Corrected default empty dict for .get()
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
 
         main_frame = customtkinter.CTkFrame(self)
@@ -41,8 +40,8 @@ class SettingsWindow(customtkinter.CTkToplevel):
         add_num_preset_frame.pack(pady=5, padx=5, fill="x")
         self.new_num_label_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Label (e.g., Top 5)")
         self.new_num_label_entry.pack(side="left", padx=(0,5), expand=True)
-        self.new_num_value_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Value (e.g., 5)")
-        self.new_num_value_entry.pack(side="left", padx=(0,5), width=100)
+        self.new_num_value_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Value (e.g., 5)", width=100) # Width moved to constructor
+        self.new_num_value_entry.pack(side="left", padx=(0,5)) # Width removed from pack
         customtkinter.CTkButton(add_num_preset_frame, text="Add Preset", width=100, command=self._add_num_preset).pack(side="left")
         self._display_num_presets()
         print("DEBUG: SettingsWindow: Number Presets section created")
@@ -117,9 +116,9 @@ class SettingsWindow(customtkinter.CTkToplevel):
         print("DEBUG: SettingsWindow __init__ finished successfully")
 
     def _check_for_unsaved_changes(self):
-        if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != self.initial_user_prefs.get('default_tlds_preset'): # Corrected
+        if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != self.initial_user_prefs.get('default_tlds_preset'):
             self.unsaved_changes = True; return
-        if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') != self.initial_user_prefs.get('default_num_domains_limit'): # Corrected
+        if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') != self.initial_user_prefs.get('default_num_domains_limit'):
             self.unsaved_changes = True; return
         if self.nc_api_user_entry.get() != self.initial_user_prefs.get('namecheap_api_username', ''):
             self.unsaved_changes = True; return
@@ -135,7 +134,6 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.config_data['user_preferences']['namecheap_api_key'] = self.nc_api_key_entry.get()
         self.config_data['user_preferences']['namecheap_client_ip'] = self.nc_client_ip_entry.get()
         self.config_data['user_preferences']['namecheap_use_sandbox'] = bool(self.nc_use_sandbox_var.get())
-        # Default preferences are already updated in self.config_data by their _on_selected methods
 
         feedback_label = None
         try:
@@ -143,14 +141,14 @@ class SettingsWindow(customtkinter.CTkToplevel):
             self.unsaved_changes = False
             self.settings_saved_successfully = True
             print("Settings saved successfully flag set to True.")
-            self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy() # Corrected
+            self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
             feedback_label = customtkinter.CTkLabel(self, text="Settings Saved!", fg_color="green", corner_radius=6)
             feedback_label.place(relx=0.5, rely=0.95, anchor="center")
             feedback_label.after(2000, feedback_label.destroy)
         except Exception as e:
             self.settings_saved_successfully = False
-            print(f"Error saving settings: {e}") # Corrected f-string
-            error_label = customtkinter.CTkLabel(self, text=f"Error saving: {e}", text_color="white", fg_color="red", corner_radius=6) # Corrected f-string
+            print(f"Error saving settings: {e}")
+            error_label = customtkinter.CTkLabel(self, text=f"Error saving: {e}", text_color="white", fg_color="red", corner_radius=6)
             error_label.place(relx=0.5, rely=0.95, anchor="center")
             error_label.after(3000, error_label.destroy)
 
@@ -186,20 +184,20 @@ class SettingsWindow(customtkinter.CTkToplevel):
                 self._display_tld_presets()
                 self._update_default_preference_comboboxes()
                 self.new_tld_preset_entry.delete(0, "end")
-            else: print(f"TLD Preset '{new_preset}' already exists.") # Corrected
+            else: print(f"TLD Preset '{new_preset}' already exists.")
         else: print("New TLD Preset cannot be empty.")
 
     def _delete_tld_preset(self, preset_to_delete):
         if preset_to_delete in self.config_data['tlds_presets']:
             self.config_data['tlds_presets'].remove(preset_to_delete)
-            if self.config_data.get('user_preferences', {}).get('default_tlds_preset') == preset_to_delete: # Corrected
+            if self.config_data.get('user_preferences', {}).get('default_tlds_preset') == preset_to_delete:
                 self.config_data['user_preferences']['default_tlds_preset'] = ""
             self.unsaved_changes = True
             self._display_tld_presets()
             self._update_default_preference_comboboxes()
-        else: print(f"TLD Preset '{preset_to_delete}' not found for deletion.") # Corrected
+        else: print(f"TLD Preset '{preset_to_delete}' not found for deletion.")
 
-    def _edit_tld_preset(self, preset_to_edit): print(f"TODO: Implement editing for TLD preset: {preset_to_edit}") # Corrected
+    def _edit_tld_preset(self, preset_to_edit): print(f"TODO: Implement editing for TLD preset: {preset_to_edit}")
 
     def _display_num_presets(self):
         for widget in self.num_presets_scrollable_frame.winfo_children(): widget.destroy()
@@ -210,11 +208,11 @@ class SettingsWindow(customtkinter.CTkToplevel):
         for preset_item in presets:
             preset_frame = customtkinter.CTkFrame(self.num_presets_scrollable_frame, fg_color="gray20")
             preset_frame.pack(fill="x", pady=2, padx=2)
-            label_text = f"Label: {preset_item['label']}, Value: {preset_item['value']}" # Corrected
+            label_text = f"Label: {preset_item['label']}, Value: {preset_item['value']}"
             customtkinter.CTkLabel(preset_frame, text=label_text).pack(side="left", padx=5)
             delete_button = customtkinter.CTkButton(preset_frame, text="Delete", command=lambda pi=preset_item: self._delete_num_preset(pi), width=60, fg_color="red")
             delete_button.pack(side="right", padx=5)
-            edit_button = customtkinter.CTkButton(preset_frame, text="Edit", command=lambda pi=preset_item: self._edit_num_preset(pi), width=60, state="disabled") # Corrected typo
+            edit_button = customtkinter.CTkButton(preset_frame, text="Edit", command=lambda pi=preset_item: self._edit_num_preset(pi), width=60, state="disabled")
             edit_button.pack(side="right", padx=5)
 
     def _add_num_preset(self):
@@ -224,7 +222,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         try: value = int(value_str)
         except ValueError: print("Value for Number Preset must be an integer."); return
         if any(p['label'] == label for p in self.config_data['num_domains_presets']):
-            print(f"A preset with label '{label}' already exists."); return # Corrected
+            print(f"A preset with label '{label}' already exists."); return
         self.config_data['num_domains_presets'].append({"label": label, "value": value})
         self.unsaved_changes = True
         self._display_num_presets()
@@ -240,7 +238,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
                 break
         if preset_found_in_config:
             self.config_data['num_domains_presets'].remove(preset_found_in_config)
-            if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') == preset_found_in_config['value']: # Corrected
+            if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') == preset_found_in_config['value']:
                 if self.config_data['num_domains_presets']:
                     self.config_data['user_preferences']['default_num_domains_limit'] = self.config_data['num_domains_presets'][0]['value']
                 else:
@@ -249,9 +247,9 @@ class SettingsWindow(customtkinter.CTkToplevel):
                 self._display_num_presets()
                 self._update_default_preference_comboboxes()
         else:
-            print(f"Number Preset '{preset_to_delete}' not found for deletion.") # Corrected
+            print(f"Number Preset '{preset_to_delete}' not found for deletion.")
 
-    def _edit_num_preset(self, preset_to_edit): print(f"TODO: Implement editing for Number preset: {preset_to_edit}") # Corrected
+    def _edit_num_preset(self, preset_to_edit): print(f"TODO: Implement editing for Number preset: {preset_to_edit}")
 
     def _update_default_preference_comboboxes(self):
         tld_presets = self.config_data.get('tlds_presets', [])
@@ -275,10 +273,10 @@ class SettingsWindow(customtkinter.CTkToplevel):
 
     def _on_default_tld_selected(self, selected_tld_preset):
         new_pref = "" if selected_tld_preset == "None" else selected_tld_preset
-        if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != new_pref: # Corrected
+        if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != new_pref:
              self.config_data['user_preferences']['default_tlds_preset'] = new_pref
              self.unsaved_changes = True
-             print(f"Default TLD preset changed to: {selected_tld_preset}") # Corrected
+             print(f"Default TLD preset changed to: {selected_tld_preset}")
 
     def _on_default_num_domains_selected(self, selected_label):
         new_value = 0
@@ -286,9 +284,9 @@ class SettingsWindow(customtkinter.CTkToplevel):
             for preset in self.config_data['num_domains_presets']:
                 if preset['label'] == selected_label:
                     new_value = preset['value']; break
-        if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') != new_value: # Corrected
+        if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') != new_value:
             self.config_data['user_preferences']['default_num_domains_limit'] = new_value
             self.unsaved_changes = True
-            print(f"Default num domains preset changed to: {selected_label} (value: {new_value})") # Corrected
+            print(f"Default num domains preset changed to: {selected_label} (value: {new_value})")
 
-# End of class SettingsWindow
+    # End of class SettingsWindow
