@@ -13,10 +13,12 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.settings_saved_successfully = False
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
 
-        main_frame = customtkinter.CTkFrame(self)
+        # ***** THIS IS THE MODIFIED LINE *****
+        main_frame = customtkinter.CTkScrollableFrame(self)
+        # ***** END OF MODIFIED LINE *****
         main_frame.pack(fill="both", expand=True, padx=10, pady=10)
 
-        # TLD Presets Section
+        # --- TLD Presets Management ---
         tld_section_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
         tld_section_frame.pack(pady=5, padx=0, fill="x", expand=True)
         customtkinter.CTkLabel(tld_section_frame, text="TLD Presets", font=customtkinter.CTkFont(weight="bold")).pack(anchor="w", padx=5)
@@ -30,7 +32,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self._display_tld_presets()
         print("DEBUG: SettingsWindow: TLD section created")
 
-        # Number of Domains Presets Section
+        # --- 'Number of Domains to Return' Presets Management ---
         num_section_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
         num_section_frame.pack(pady=10, padx=0, fill="x", expand=True)
         customtkinter.CTkLabel(num_section_frame, text="'Number of Domains to Return' Presets", font=customtkinter.CTkFont(weight="bold")).pack(anchor="w", padx=5)
@@ -40,17 +42,17 @@ class SettingsWindow(customtkinter.CTkToplevel):
         add_num_preset_frame.pack(pady=5, padx=5, fill="x")
         self.new_num_label_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Label (e.g., Top 5)")
         self.new_num_label_entry.pack(side="left", padx=(0,5), expand=True)
-        self.new_num_value_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Value (e.g., 5)", width=100) # Width moved to constructor
-        self.new_num_value_entry.pack(side="left", padx=(0,5)) # Width removed from pack
+        self.new_num_value_entry = customtkinter.CTkEntry(add_num_preset_frame, placeholder_text="Value (e.g., 5)", width=100)
+        self.new_num_value_entry.pack(side="left", padx=(0,5))
         customtkinter.CTkButton(add_num_preset_frame, text="Add Preset", width=100, command=self._add_num_preset).pack(side="left")
         self._display_num_presets()
         print("DEBUG: SettingsWindow: Number Presets section created")
 
-        # Default Preferences & API Settings Section Frame
+        # --- Default Preferences & API Settings Section Frame ---
         defaults_and_api_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
         defaults_and_api_frame.pack(pady=10, padx=0, fill="x", expand=True)
 
-        # Default Preferences (Sub-section)
+        # --- Default Preferences (Sub-section of defaults_and_api_frame) ---
         defaults_section_frame = customtkinter.CTkFrame(defaults_and_api_frame, fg_color="transparent")
         defaults_section_frame.pack(pady=0, padx=0, fill="x", expand=True)
         customtkinter.CTkLabel(defaults_section_frame, text="Default Launch Preferences", font=customtkinter.CTkFont(weight="bold")).pack(anchor="w", padx=5)
@@ -71,7 +73,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self._update_default_preference_comboboxes()
         print("DEBUG: SettingsWindow: Defaults section created")
 
-        # Namecheap API Settings (Sub-section)
+        # --- Namecheap API Settings (Sub-section of defaults_and_api_frame) ---
         nc_settings_frame = customtkinter.CTkFrame(defaults_and_api_frame, fg_color="transparent")
         nc_settings_frame.pack(pady=10, padx=0, fill="x", expand=True)
         customtkinter.CTkLabel(nc_settings_frame, text="Namecheap API Settings", font=customtkinter.CTkFont(weight="bold")).pack(anchor="w", padx=5)

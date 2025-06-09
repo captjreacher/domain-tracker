@@ -3,8 +3,7 @@
     {"name": "Namecheap", "api_mock_url": "https://api.namecheap.mock"},
     {"name": "Hostinger", "api_mock_url": "https://api.hostinger.mock"},
     {"name": "Spaceship", "api_mock_url": "https://api.spaceship.mock"},
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="},
-    {"name": "Namecheap API", "api_mock_url": "LIVE"}
+    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="}
   ],
   "tlds_presets": [
     "com,net,org,io",
@@ -27,12 +26,8 @@
       "answer": "The system will use a default set of common TLDs (com, net, org)."
     }
   ],
-    "user_preferences": {
-        "default_tlds_preset": "com,net,org,io",
-        "default_num_domains_limit": 10,
-        "namecheap_api_username": "mikegrobinson",
-        "namecheap_api_key": "ebd76e3cfe5e412e99cda1f4f10a887d",
-        "namecheap_client_ip": "121.74.81.202",
-        "namecheap_use_sandbox": true
-    }
+  "user_preferences": {
+    "default_tlds_preset": "com,net,org,io",
+    "default_num_domains_limit": 10
+  }
 }
