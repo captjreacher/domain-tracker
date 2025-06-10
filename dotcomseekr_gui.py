@@ -17,10 +17,14 @@ except ImportError as e:
 
 import customtkinter
 from backend_logic import check_domain, send_email
-from config_utils import load_config, save_config
+from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH # Alias changed
 import threading
 import queue
 from PIL import Image
+import os # ensure os is imported
+
+print(f"DEBUG_GUI: dotcomseekr_gui.py started. CWD: {os.getcwd()}")
+print(f"DEBUG_GUI: config_utils.CONFIG_FILE_PATH is {os.path.abspath(C_CONFIG_FILE_PATH)}")
 
 # --- Tooltip Helper Class ---
 class Tooltip:
@@ -129,17 +133,59 @@ def open_settings_window():
         log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
         return
 
-    # If window already exists and is open, just focus it
     if app.settings_window is not None and app.settings_window.winfo_exists():
         app.settings_window.focus()
-        app.settings_window.grab_set() # Ensure it's on top and modal
+        app.settings_window.grab_set()
     else:
+        print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] before opening: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         try:
-            app.settings_window = SettingsWindow(app) # Pass app as master
-            app.settings_window.grab_set() # Make the window modal
+            current_settings_window = SettingsWindow(app)
+            app.settings_window = current_settings_window
+            current_settings_window.grab_set()
+
+            app.wait_window(current_settings_window)
+
+            if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
+                log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
+                global config_data, registrar_names, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+
+                config_data, reload_status_message = load_config()
+                if reload_status_message: log_message(reload_status_message, "error_domain")
+
+                registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
+                if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+                elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+                if combobox_registrar: combobox_registrar.configure(values=registrar_names)
+
+                pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0])
+                if combobox_registrar: combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else registrar_names[0])
+
+                num_domains_presets_raw = config_data.get('num_domains_presets', [])
+                default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
+                default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
+                new_default_num_domains_value_str = "10"
+                if default_label_from_prefs:
+                    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_label_from_prefs), None)
+                    if limit_obj: new_default_num_domains_value_str = str(limit_obj.get('value', 10))
+                    elif default_num_limit_from_prefs is not None: new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+                elif default_num_limit_from_prefs is not None: new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+                elif num_domains_presets_raw: new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
+                default_num_domains_value = new_default_num_domains_value_str
+                if entry_max_results: entry_max_results.delete(0, "end"); entry_max_results.insert(0, default_num_domains_value)
+
+                default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
+                if entry_tlds: entry_tlds.delete(0, "end"); entry_tlds.insert(0, default_tlds_preset_string)
+                log_message("Configuration updated and applied to the GUI.", "log_default")
+            else:
+                log_message("Settings window closed. No settings saved event detected.", "log_default")
+
+            print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] AFTER settings window closed AND POTENTIAL SAVE: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
+
+            if app.settings_window and not app.settings_window.winfo_exists():
+                 app.settings_window = None
         except Exception as e:
             log_message(f"Error opening SettingsWindow: {e}", "error_domain")
-            if app.settings_window: # Clean up if partially created
+            if app.settings_window:
                 app.settings_window.destroy()
                 app.settings_window = None
 
@@ -151,6 +197,7 @@ def open_help_window():
     else: app.help_window.focus()
 
 # --- Main Layout Frames ---
+# ... (rest of the file remains the same as in the last read_files output)
 left_frame = customtkinter.CTkScrollableFrame( master=app, width=400, fg_color="transparent", label_text="Controls & Inputs", label_font=widget_font, label_text_color="#ff4f00")
 left_frame.pack(side="left", fill="y", padx=(10,0), pady=(10,10))
 toggle_button_frame = customtkinter.CTkFrame( master=app, width=30, fg_color="transparent")
@@ -342,6 +389,8 @@ def handle_send_email_thread(sender_addr, password, recipient_addr, subject, bod
     finally: results_queue.put(("email_process_complete", None))
 
 # --- Input Fields and Labels (now in left_frame) ---
+# ... (rest of the file remains the same as in the last read_files output)
+# ... (ensure it matches the state from the file content shown in the previous turn's read_files output)
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
 seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n')
 seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")

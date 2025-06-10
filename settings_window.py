@@ -9,6 +9,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.geometry("700x600")
 
         self.config_data, _ = load_config()
+        print(f"DEBUG_SETTINGS_WIN: __init__ - Loaded self.config_data['user_preferences']: {self.config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         self.unsaved_changes = False
         self.settings_saved_successfully = False
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
@@ -104,6 +105,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.nc_use_sandbox_var = customtkinter.IntVar(master=self, value=1 if self.config_data.get('user_preferences', {}).get('namecheap_use_sandbox', True) else 0)
         self.nc_use_sandbox_checkbox = customtkinter.CTkCheckBox(nc_sandbox_frame, text="Use Namecheap Sandbox API", variable=self.nc_use_sandbox_var)
         self.nc_use_sandbox_checkbox.pack(side="left", padx=0)
+        # Per-field diagnostic prints removed as per subtask instruction to omit them for this pass.
         print("DEBUG: SettingsWindow: Namecheap API section created")
 
         action_buttons_frame = customtkinter.CTkFrame(self)
