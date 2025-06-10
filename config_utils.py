@@ -27,13 +27,23 @@ def load_config():
     Returns a tuple: (config_data, status_message).
     status_message is None if successful, or an error/warning string if issues occurred.
     """
+    print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    print(f"DEBUG_CONFIG: load_config - Effective CONFIG_FILE_PATH: {absolute_config_path}")
     status_message = None
     try:
         if not os.path.exists(CONFIG_FILE_PATH):
-            status_message = f"Warning: Config file not found at {CONFIG_FILE_PATH}. Creating with default settings."
-            print(status_message)
+            status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
+            print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
             save_config(DEFAULT_CONFIG) # Create with defaults if not exists
             return DEFAULT_CONFIG, status_message
+
+        print(f"DEBUG_CONFIG: load_config - {absolute_config_path} exists. Reading...")
+        try:
+            with open(CONFIG_FILE_PATH, 'r') as f_raw: raw_content = f_raw.read()
+            print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
+        except Exception as e_read:
+            print(f"DEBUG_CONFIG: load_config - Error reading raw file content: {e_read}")
 
         with open(CONFIG_FILE_PATH, 'r') as f:
             config_data = json.load(f)
@@ -79,6 +89,7 @@ def load_config():
         #     if status_message is None: status_message = ""
         #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
 
+        print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         return config_data, status_message
 
     except FileNotFoundError: # This case is handled by os.path.exists, but as a safeguard
@@ -97,12 +108,16 @@ def load_config():
 
 def save_config(data):
     """Saves the given data to CONFIG_FILE_PATH as JSON."""
+    print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
+    print(f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
     try:
         with open(CONFIG_FILE_PATH, 'w') as f:
             json.dump(data, f, indent=2)
-        print(f"Configuration saved to {CONFIG_FILE_PATH}") # For debugging
+        # print(f"Configuration saved to {CONFIG_FILE_PATH}") # Original debug print, removed per new spec
     except Exception as e:
-        print(f"Error saving configuration to {CONFIG_FILE_PATH}: {e}")
+        print(f"Error saving configuration to {absolute_config_path}: {e}") # Used absolute_config_path here
 
 if __name__ == '__main__':
     # Test functions
