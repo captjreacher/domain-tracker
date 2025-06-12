@@ -6,6 +6,20 @@ import re
 import requests
 import xml.etree.ElementTree as ET
 
+# Wildcard Replacement Lists
+PREFIX_WILDCARD_COMMON_STRINGS = [
+    'in', 'my', 'ex', 'go', 'be', 'pro', 'co', 're', 'un', 'de', 'ai', 'up', 'on', 'we', 'me', 'us', 'our',
+    'top', 'new', 'best', 'get', 'hot', 'max', 'digi', 'tech', 'data', 'info', 'web', 'net', 'org', 'app'
+]
+PREFIX_WILDCARD_SINGLE_CHARS = ['a', 'i', 'o', 'u', 'x', 'z', 'e', 'c', 's', 'd', 'm', 'p', 'g']
+
+SUFFIX_WILDCARD_COMMON_STRINGS = [
+    'ly', 'er', 'io', 'app', 'net', 'com', 'zen', 'box', 'hub', 'lab', 'ify', 'ity', 'est', 'ist', 'ful',
+    'ble', 'ing', 'tic', 'cal', 'now', 'me', 'go', 'do', 'buy', 'art', 'dev', 'digital', 'live', 'pro',
+    'guru', 'global', 'guide', 'tech', 'data', 'zone', 'spot', 'link', 'pad', 'site', 'store', 'shop'
+]
+SUFFIX_WILDCARD_SINGLE_CHARS = ['s', 'r', 'd', 'l', 'y', 'z', 'x', 'c', 'k', 'e', 'a', 'o', 'u', 'p', 'm', 'g']
+
 # --- Simple Mock Domain Check Function ---
 def simple_mock_domain_check(domain_name):
     """
@@ -88,30 +102,14 @@ COMMON_WILDCARD_WORDS = [
 ]
 
 def generate_smart_keyword_variations(base_keyword):
-    variations = {base_keyword}
-    if "*" in base_keyword:
-        temp_wildcard_expansions = set()
-        first_star_index = base_keyword.find("*")
-        if first_star_index != -1:
-            prefix_part = base_keyword[:first_star_index]
-            suffix_part = base_keyword[first_star_index+1:]
-            for i in range(ord('a'), ord('z') + 1):
-                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
-                temp_wildcard_expansions.add(prefix_part + chr(i) + suffix_part)
-            for word in COMMON_WILDCARD_WORDS:
-                if len(temp_wildcard_expansions) + len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
-                temp_wildcard_expansions.add(prefix_part + word + suffix_part)
-        variations.update(temp_wildcard_expansions)
-        return list(variations)[:MAX_SMART_KEYWORD_VARIATIONS]
-    vowel_map = {'a': 'e', 'e': 'i', 'i': 'y', 'o': 'u', 'u': 'oo'}
-    for vowel, replacement in vowel_map.items():
-        if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
-        if vowel in base_keyword: variations.add(base_keyword.replace(vowel, replacement, 1))
-    appends = ['s', 'ly', 'er', 'app', 'shop', 'store', 'online', '24', '365', '101', '247', '360']
-    for item in appends:
-        if len(variations) >= MAX_SMART_KEYWORD_VARIATIONS: break
-        variations.add(base_keyword + item)
-    return list(variations)[:MAX_SMART_KEYWORD_VARIATIONS]
+    # Ensure base_keyword is a string, handle if None or other types are passed unexpectedly
+    if not isinstance(base_keyword, str):
+        # Or raise an error, or return empty list, depending on desired strictness
+        return []
+    # Temporarily simplified to focus on prefix/suffix wildcard logic.
+    # It no longer processes '*' for base_keywords itself,
+    # nor does it do vowel swaps or other appends.
+    return [base_keyword.strip()] if base_keyword.strip() else []
 
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None, # Added registrar_choice default
@@ -126,10 +124,59 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
     original_user_keyword = base_keyword.strip()
     keywords_to_process = generate_smart_keyword_variations(original_user_keyword)
-    parsed_prefixes = [p.strip() for p in prefixes_str.split(',') if p.strip()]
-    if not parsed_prefixes: parsed_prefixes = [""]
-    parsed_suffixes = [s.strip() for s in suffixes_str.split(',') if s.strip()]
-    if not parsed_suffixes: parsed_suffixes = [""]
+
+    # Process Prefixes with Wildcard Expansion
+    raw_prefix_inputs = [p.strip() for p in prefixes_str.split(',') if p.strip()]
+    expanded_parsed_prefixes = set() # Use a set to avoid duplicates initially
+
+    if not raw_prefix_inputs:
+        expanded_parsed_prefixes.add("") # Case for no prefix input
+    else:
+        for input_prefix in raw_prefix_inputs:
+            if "*" in input_prefix:
+                first_star_index = input_prefix.find("*")
+                p_before_star = input_prefix[:first_star_index]
+                p_after_star = input_prefix[first_star_index+1:] # Part after the first star
+
+                for common_str in PREFIX_WILDCARD_COMMON_STRINGS:
+                    expanded_parsed_prefixes.add(p_before_star + common_str + p_after_star)
+                for char_val in PREFIX_WILDCARD_SINGLE_CHARS:
+                    expanded_parsed_prefixes.add(p_before_star + char_val + p_after_star)
+                # Do not add the original input_prefix containing '*'
+            else:
+                expanded_parsed_prefixes.add(input_prefix) # Add non-wildcard prefix as is
+
+    # Convert set to list for iteration; ensure [""] if empty (e.g. if only '*' was input and resulted in no valid expansions)
+    parsed_prefixes = list(expanded_parsed_prefixes)
+    if not parsed_prefixes: # If the set is empty after processing (e.g. user only entered '*' and it expanded to nothing)
+        parsed_prefixes = [""] # Default to one iteration with an empty prefix
+
+    # Process Suffixes with Wildcard Expansion
+    raw_suffix_inputs = [s.strip() for s in suffixes_str.split(',') if s.strip()]
+    expanded_parsed_suffixes = set() # Use a set to avoid duplicates initially
+
+    if not raw_suffix_inputs:
+        expanded_parsed_suffixes.add("") # Case for no suffix input
+    else:
+        for input_suffix in raw_suffix_inputs:
+            if "*" in input_suffix:
+                first_star_index = input_suffix.find("*")
+                s_before_star = input_suffix[:first_star_index]
+                s_after_star = input_suffix[first_star_index+1:] # Part after the first star
+
+                for common_str in SUFFIX_WILDCARD_COMMON_STRINGS:
+                    expanded_parsed_suffixes.add(s_before_star + common_str + s_after_star)
+                for char_val in SUFFIX_WILDCARD_SINGLE_CHARS:
+                    expanded_parsed_suffixes.add(s_before_star + char_val + s_after_star)
+                # Do not add the original input_suffix containing '*'
+            else:
+                expanded_parsed_suffixes.add(input_suffix) # Add non-wildcard suffix as is
+
+    # Convert set to list for iteration; ensure [""] if empty
+    parsed_suffixes = list(expanded_parsed_suffixes)
+    if not parsed_suffixes:
+        parsed_suffixes = [""] # Default to one iteration with an empty suffix
+
     parsed_extensions = [ext.strip() for ext in extensions_str.split(',') if ext.strip()]
     if not parsed_extensions: parsed_extensions = ["com", "net", "org"]
     available_found_count = 0
@@ -144,6 +191,10 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
 
     for current_base_keyword_variant in keywords_to_process:
+        if "*" in current_base_keyword_variant:
+            # print(f"DEBUG: Skipping base keyword variant with '*': {current_base_keyword_variant}") # Optional debug
+            continue # Skip this variant entirely if it contains a literal '*'
+
         if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return
         actual_before_joiner = ""; actual_after_joiner = ""
         if joiner_char != "n/a" and joiner_char.strip() != "":
