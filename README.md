@@ -1,4 +1,4 @@
-# DotcomTrace
+# DotcomSeekr
 
 A desktop application to check domain name availability with various TLDs and suffixes. Features include customizable searches, settings management, and optional email notifications.
 
@@ -7,10 +7,13 @@ A desktop application to check domain name availability with various TLDs and su
 *   Domain variation checks (TLDs and suffixes)
 *   Customizable TLDs and suffixes input
 *   Limit on the maximum number of available domains to find per keyword
-*   Domain registrar API selection (currently mock implementations)
+*   Domain registrar API selection, with support for live checks via Namecheap API (requires user configuration) or mock checks.
 *   Optional email notifications for search results (requires user's email password)
 *   Configuration persistence via `config.json` for settings like TLD presets, registrar list, and user preferences.
-*   (Planned: FAQ section, in-app settings panel)
+*   Help/FAQ window.
+*   Settings panel for TLD presets, result limit presets, default preferences, and Namecheap API credentials.
+*   "Smart" keyword variations (vowel swaps, common appends, basic wildcard '*' support).
+*   Joiner character option for domain name parts.
 
 ## Prerequisites
 
@@ -31,18 +34,19 @@ A desktop application to check domain name availability with various TLDs and su
     The primary external dependency is CustomTkinter. Install it using pip:
     ```bash
     pip install customtkinter
+    pip install requests
     ```
-    (Other libraries used like `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library.)
+    (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
 
 ## Running the Application
 
 1.  Navigate to the project directory in your terminal:
     ```bash
-    cd path/to/dotcomtrace_project_directory
+    cd path/to/dotcomseekr_project_directory
     ```
 2.  Run the application using:
     ```bash
-    python domain_checker_gui.py
+    python dotcomseekr_gui.py
     ```
 
 ## Configuration
@@ -56,9 +60,35 @@ The application uses a `config.json` file located in the root project directory 
 
 You can modify this file directly (with caution) or use the in-app settings panel (when implemented) to manage configurations. If `config.json` is not found or is corrupted, the application will attempt to create a new one with default values.
 
+### Live Domain Checks (Namecheap API)
+
+DotcomSeekr can perform live domain availability checks using the Namecheap API. To enable this feature:
+
+1.  **Obtain Namecheap API Credentials:**
+    *   You need a Namecheap account.
+    *   Enable API access for your account and retrieve your API Key and API Username.
+    *   Whitelist the public IP address of the computer where you'll be running DotcomSeekr in your Namecheap account settings. This is your "Client IP".
+2.  **Configure in DotcomSeekr:**
+    *   Open the DotcomSeekr application and go to the "Settings" panel.
+    *   Under "Namecheap API Settings", enter your:
+        *   API Username
+        *   API Key (it will be masked)
+        *   Client IP
+    *   Choose whether to use the "Namecheap Sandbox API" for testing (recommended initially) or uncheck it for live production checks.
+    *   Click "Save Settings".
+3.  **Select Registrar:**
+    *   In the main input panel, select "Namecheap API" from the "Registrar" dropdown.
+4.  **Run Checks:**
+    *   Perform your domain searches as usual. The app will now use the Namecheap API.
+
+**Important:**
+*   Using the live Namecheap API is subject to their terms of service and API usage limits.
+*   Ensure your Client IP is correctly whitelisted with Namecheap.
+*   It's recommended to start with the Sandbox API to ensure your configuration is correct.
+
 ## Main Files
 
-*   `domain_checker_gui.py`: The main graphical user interface (GUI) application script, built with CustomTkinter.
+*   `dotcomseekr_gui.py`: The main graphical user interface (GUI) application script, built with CustomTkinter.
 *   `backend_logic.py`: Contains the core logic for generating domain variations, checking their availability (currently via mock APIs), and sending email notifications.
 *   `config.json`: Stores application settings, presets, and user preferences.
 *   `config_utils.py`: Provides helper functions for loading and saving the `config.json` file.
