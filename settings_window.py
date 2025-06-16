@@ -13,6 +13,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.unsaved_changes = False
         self.settings_saved_successfully = False
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
+        # Ensure no other prints like "DEBUG SettingsWindow: Initial self.config_data['user_preferences']" are present right here.
 
         # ***** THIS IS THE MODIFIED LINE *****
         main_frame = customtkinter.CTkScrollableFrame(self)
