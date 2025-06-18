@@ -227,7 +227,13 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                 if name_core == actual_before_joiner and name_core == actual_after_joiner and name_core: name_core = ""
                 elif name_core == actual_before_joiner and actual_before_joiner and not actual_after_joiner: name_core = ""
                 elif name_core == actual_after_joiner and actual_after_joiner and not actual_before_joiner: name_core = ""
-                if not name_core: continue
+                if not name_core: # If name_core became empty after joiner logic (e.g. only joiners, no actual parts)
+                    # print(f"DEBUG: Skipping empty name_core derived from: P='{prefix_part}', K='{current_base_keyword_variant}', S='{suffix_part}' Joiners: '{actual_before_joiner}', '{actual_after_joiner}'")
+                    continue # Skip to the next suffix_part, or prefix_part if no suffixes
+
+                if "*" in name_core:
+                    # print(f"DEBUG: Skipping name_core containing '*': {name_core}") # Optional debug
+                    continue # Skip this name_core entirely if it somehow still contains a literal '*'
 
                 for ext_part in parsed_extensions:
                     if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return

@@ -1,21 +1,9 @@
 {
   "registrars": [
-    {
-      "name": "Namecheap",
-      "api_mock_url": "https://api.namecheap.mock"
-    },
-    {
-      "name": "Hostinger",
-      "api_mock_url": "https://api.hostinger.mock"
-    },
-    {
-      "name": "Spaceship",
-      "api_mock_url": "https://api.spaceship.mock"
-    },
-    {
-      "name": "Default Mock",
-      "api_mock_url": "https://api.example.com/check?domain="
-    }
+    {"name": "Namecheap", "api_mock_url": "https://api.namecheap.mock"},
+    {"name": "Hostinger", "api_mock_url": "https://api.hostinger.mock"},
+    {"name": "Spaceship", "api_mock_url": "https://api.spaceship.mock"},
+    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="}
   ],
   "tlds_presets": [
     "com,net,org,io",
@@ -23,22 +11,10 @@
     "co.uk,org.uk,uk"
   ],
   "num_domains_presets": [
-    {
-      "label": "10 (Max)",
-      "value": 10
-    },
-    {
-      "label": "50 (Max)",
-      "value": 50
-    },
-    {
-      "label": "100 (Max)",
-      "value": 100
-    },
-    {
-      "label": "Custom",
-      "value": -1
-    }
+    {"label": "10 (Max)", "value": 10},
+    {"label": "50 (Max)", "value": 50},
+    {"label": "100 (Max)", "value": 100},
+    {"label": "Custom", "value": -1}
   ],
   "faqs": [
     {
@@ -52,10 +28,6 @@
   ],
   "user_preferences": {
     "default_tlds_preset": "com,net,org,io",
-    "default_num_domains_limit": 10,
-    "namecheap_api_key": "ebd76e3cfe5e412e99cda1f4f10a887d",
-    "namecheap_api_username": "mikegrobinson",
-    "namecheap_client_ip": "121.74.81.202",
-    "namecheap_use_sandbox": true
+    "default_num_domains_limit": 10
   }
 }
