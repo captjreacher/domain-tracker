@@ -148,8 +148,7 @@ def open_settings_window():
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
                 global config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
                 log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
-                global config_data, registrar_names, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
-
+                
                 config_data, reload_status_message = load_config()
                 if reload_status_message: log_message(reload_status_message, "error_domain")
 
