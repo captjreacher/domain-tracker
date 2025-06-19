@@ -89,7 +89,7 @@ def load_config():
         #     if status_message is None: status_message = ""
         #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
 
-        print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
+        print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA')}")
         return config_data, status_message
 
     except FileNotFoundError: # This case is handled by os.path.exists, but as a safeguard
@@ -111,7 +111,7 @@ def save_config(data):
     print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
     absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
     print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
-    print(f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
+    print(f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}")
     try:
         with open(CONFIG_FILE_PATH, 'w') as f:
             json.dump(data, f, indent=2)
