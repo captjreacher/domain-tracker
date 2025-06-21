@@ -128,84 +128,84 @@ def toggle_left_panel_visibility():
         log_message("Left panel expanded.")
 
 def open_settings_window():
-    global app # app is needed to set app.settings_window and as master
-    if not SettingsWindow:
+    # All global variables that are modified or could be modified by this function
+    # (especially by reloading config_data) should be declared global at the top.
+    global app, config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+
+    if not SettingsWindow: # SettingsWindow is a class, this is a read access to a global.
         log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
         return
 
     if app.settings_window is not None and app.settings_window.winfo_exists():
         app.settings_window.focus()
-        app.settings_window.grab_set()
+        app.settings_window.grab_set() # Ensure it's on top and modal
     else:
+        # Now it's safe to access config_data as it's declared global for this scope
         print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] before opening: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         try:
             current_settings_window = SettingsWindow(app)
-            app.settings_window = current_settings_window
+            app.settings_window = current_settings_window # Modify global app attribute
             current_settings_window.grab_set()
 
-            app.wait_window(current_settings_window) # Wait for settings window to close
+            app.wait_window(current_settings_window) # Wait for settings window to be closed
 
-            # After settings window is closed, check if settings were saved and reload config if necessary
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
-                # IMPORTANT: The 'global' statement MUST be the first executable line in this block if it modifies these globals.
-                global config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
-                log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default") # Changed tag to log_default
+                # 'global' statement is already at the top of the function, covering this block too.
+                log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
+                
+                config_data, reload_status_message = load_config() # This rebinds global config_data
+                if reload_status_message: 
+                    log_message(reload_status_message, "error_domain")
 
-                config_data, reload_status_message = load_config()
-                if reload_status_message: log_message(reload_status_message, "error_domain")
-
-                # Update registrar combobox
                 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-                if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-                elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
-                if combobox_registrar: combobox_registrar.configure(values=registrar_names)
+                if not registrar_names: 
+                    registrar_names = ["Default Mock", "Namecheap API"]
+                elif "Namecheap API" not in registrar_names: 
+                    registrar_names.append("Namecheap API")
+                
+                if combobox_registrar: 
+                    combobox_registrar.configure(values=registrar_names)
+                    pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
+                    combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
 
-                pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-                if combobox_registrar: combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
-
-                # Update max results entry based on new default from config
                 num_domains_presets_raw = config_data.get('num_domains_presets', [])
-                # Re-populate labels for max_results combobox if it existed, or just update entry_max_results
-                # For now, assuming entry_max_results is primary for this value.
                 default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
                 default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
-                new_default_num_domains_value_str = "10" # Fallback default
-
-                found_default_from_presets = False
-                if default_label_from_prefs: # Check label first
+                new_default_num_domains_value_str = "10"
+                if default_label_from_prefs:
                     limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_label_from_prefs), None)
-                    if limit_obj:
+                    if limit_obj: 
                         new_default_num_domains_value_str = str(limit_obj.get('value', 10))
-                        found_default_from_presets = True
-
-                if not found_default_from_presets and default_num_limit_from_prefs is not None: # Then check direct value
-                     new_default_num_domains_value_str = str(default_num_limit_from_prefs)
-                elif not found_default_from_presets and num_domains_presets_raw: # Fallback to first preset if no specific default found
-                     new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
-
-                default_num_domains_value = new_default_num_domains_value_str # Update the module-level variable for consistency
-                if entry_max_results:
+                    elif default_num_limit_from_prefs is not None: 
+                        new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+                elif default_num_limit_from_prefs is not None: 
+                    new_default_num_domains_value_str = str(default_num_limit_from_prefs)
+                elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) : 
+                    new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
+                default_num_domains_value = new_default_num_domains_value_str
+                
+                if entry_max_results: 
                     entry_max_results.delete(0, "end")
                     entry_max_results.insert(0, default_num_domains_value)
 
-                # Update TLDs entry based on new default
                 default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
-                if entry_tlds:
+                if entry_tlds: 
                     entry_tlds.delete(0, "end")
                     entry_tlds.insert(0, default_tlds_preset_string)
-                log_message("Configuration updated and applied to the GUI.", "log_default") # Changed tag to log_default
+                
+                log_message("Configuration updated and applied to the GUI.", "log_default")
             else:
-                log_message("Settings window closed. No settings saved event detected.", "log_default") # Changed tag to log_default
-
+                log_message("Settings window closed. No settings saved event detected.", "log_default")
+            
             print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] AFTER settings window closed AND POTENTIAL SAVE: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
 
             if app.settings_window and not app.settings_window.winfo_exists():
                  app.settings_window = None
         except Exception as e:
-            log_message(f"Error opening SettingsWindow: {e}", "error_domain")
-            if app.settings_window:
+            log_message(f"Error opening or processing SettingsWindow: {e}", "error_domain")
+            if app.settings_window and hasattr(app.settings_window, 'winfo_exists') and app.settings_window.winfo_exists():
                 app.settings_window.destroy()
-                app.settings_window = None
+            app.settings_window = None
 
 def open_help_window():
     global app
