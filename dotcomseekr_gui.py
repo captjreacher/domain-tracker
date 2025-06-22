@@ -12,11 +12,11 @@ except ImportError as e:
 
 # For creating a standalone executable, you can use PyInstaller:
 # pip install pyinstaller
-# pyinstaller --name DotcomSeekrApp --onefile --windowed --add-data "backend_logic.py:." dotcomseekr_gui.py
+# pyinstaller --name DotcomSeekrApp --onefile --windowed --add-data "backend_logic.py:." --add-data "config_utils.py:." --add-data "dotcomseekr-logo.png:." --add-data "config.json:." --add-data "settings_window.py:." --add-data "help_window.py:."  dotcomseekr_gui.py
 # Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
 
 import customtkinter
-from backend_logic import check_domain, send_email
+from backend_logic import check_domain # Removed send_email as it's not used directly by GUI after changes
 from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
 import threading
 import queue
@@ -88,19 +88,34 @@ app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 
 # --- Load Configuration ---
 config_data, load_status_message = load_config()
+# Ensure registrar_names is populated before creating combobox_registrar
 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
 if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
 elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
 
+
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
 num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]
-if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"]
+if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Fallback if empty or malformed
 
-default_num_domains_limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == config_data.get('user_preferences', {}).get('default_num_domains_preset_label')), None)
-if default_num_domains_limit_obj:
-    default_num_domains_value = str(default_num_domains_limit_obj.get('value', 10))
-else:
-    default_num_domains_value = str(config_data.get('user_preferences', {}).get('default_num_domains_limit', 10))
+# Determine default_num_domains_value based on config, ensuring it's a string for the Entry widget
+default_num_domains_value_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
+default_num_domains_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
+
+if default_num_domains_label_from_prefs: # Label has priority
+    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_num_domains_label_from_prefs), None)
+    if limit_obj:
+        default_num_domains_value = str(limit_obj.get('value', 10))
+    elif default_num_domains_value_from_prefs is not None: # Fallback to direct value if label is invalid
+        default_num_domains_value = str(default_num_domains_value_from_prefs)
+    else: # Ultimate fallback
+        default_num_domains_value = "10"
+elif default_num_domains_value_from_prefs is not None: # No label, but direct value exists
+    default_num_domains_value = str(default_num_domains_value_from_prefs)
+elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]: # Fallback to first preset's value
+    default_num_domains_value = str(num_domains_presets_raw[0].get('value', 10))
+else: # Ultimate fallback if presets are empty or malformed
+    default_num_domains_value = "10"
 
 TARGET_PANEL_WIDTH = 180
 
@@ -128,84 +143,89 @@ def toggle_left_panel_visibility():
         log_message("Left panel expanded.")
 
 def open_settings_window():
-    # All global variables that are modified or could be modified by this function
-    # (especially by reloading config_data) should be declared global at the top.
-    global app, config_data, registrar_names, num_domains_presets_raw, num_domains_presets_labels, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+    global app, config_data, registrar_names, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+    # ^^^^ This global line is important for the config reload logic within this function.
+    # It ensures that when config_data is reassigned by load_config(), the global reference is updated.
 
-    if not SettingsWindow: # SettingsWindow is a class, this is a read access to a global.
+    if not SettingsWindow:
         log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
         return
 
     if app.settings_window is not None and app.settings_window.winfo_exists():
         app.settings_window.focus()
-        app.settings_window.grab_set() # Ensure it's on top and modal
+        app.settings_window.grab_set()
     else:
-        # Now it's safe to access config_data as it's declared global for this scope
         print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] before opening: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         try:
             current_settings_window = SettingsWindow(app)
-            app.settings_window = current_settings_window # Modify global app attribute
+            app.settings_window = current_settings_window
             current_settings_window.grab_set()
 
-            app.wait_window(current_settings_window) # Wait for settings window to be closed
+            app.wait_window(current_settings_window) # Wait for settings window to close
 
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
-                # 'global' statement is already at the top of the function, covering this block too.
                 log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
-                
-                config_data, reload_status_message = load_config() # This rebinds global config_data
-                if reload_status_message: 
-                    log_message(reload_status_message, "error_domain")
 
+                config_data, reload_status_message = load_config() # This reassigns the global config_data
+                if reload_status_message: log_message(reload_status_message, "error_domain")
+
+                # Update registrar combobox values and selection
                 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-                if not registrar_names: 
-                    registrar_names = ["Default Mock", "Namecheap API"]
-                elif "Namecheap API" not in registrar_names: 
-                    registrar_names.append("Namecheap API")
-                
-                if combobox_registrar: 
+                if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+                elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+                if combobox_registrar:
+                    current_selection = combobox_registrar.get()
                     combobox_registrar.configure(values=registrar_names)
-                    pref_def_registrar = config_data.get('user_preferences', {}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-                    combobox_registrar.set(pref_def_registrar if pref_def_registrar in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
+                    if current_selection in registrar_names:
+                        combobox_registrar.set(current_selection)
+                    elif registrar_names:
+                         combobox_registrar.set(registrar_names[0])
+                    else:
+                         combobox_registrar.set("Default Mock") # Fallback if list becomes empty
 
-                num_domains_presets_raw = config_data.get('num_domains_presets', [])
-                default_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
-                default_num_limit_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
-                new_default_num_domains_value_str = "10"
-                if default_label_from_prefs:
-                    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_label_from_prefs), None)
-                    if limit_obj: 
-                        new_default_num_domains_value_str = str(limit_obj.get('value', 10))
-                    elif default_num_limit_from_prefs is not None: 
-                        new_default_num_domains_value_str = str(default_num_limit_from_prefs)
-                elif default_num_limit_from_prefs is not None: 
-                    new_default_num_domains_value_str = str(default_num_limit_from_prefs)
-                elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) : 
-                    new_default_num_domains_value_str = str(num_domains_presets_raw[0].get('value',10))
-                default_num_domains_value = new_default_num_domains_value_str
-                
-                if entry_max_results: 
+                # Update default values displayed in the main GUI from reloaded config_data
+                user_prefs = config_data.get('user_preferences', {})
+
+                # Update Max Results / Number of Domains
+                new_default_num_domains_value_from_prefs = user_prefs.get('default_num_domains_limit')
+                new_default_num_domains_label_from_prefs = user_prefs.get('default_num_domains_preset_label')
+                temp_default_num_value = "10" # Fallback
+
+                if new_default_num_domains_label_from_prefs:
+                    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == new_default_num_domains_label_from_prefs), None)
+                    if limit_obj:
+                        temp_default_num_value = str(limit_obj.get('value', 10))
+                    elif new_default_num_domains_value_from_prefs is not None:
+                        temp_default_num_value = str(new_default_num_domains_value_from_prefs)
+                elif new_default_num_domains_value_from_prefs is not None:
+                    temp_default_num_value = str(new_default_num_domains_value_from_prefs)
+                elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]:
+                    temp_default_num_value = str(num_domains_presets_raw[0].get('value', 10))
+
+                default_num_domains_value = temp_default_num_value # Update the global default value
+                if entry_max_results:
                     entry_max_results.delete(0, "end")
                     entry_max_results.insert(0, default_num_domains_value)
 
-                default_tlds_preset_string = config_data.get('user_preferences', {}).get('default_tlds_preset', "")
-                if entry_tlds: 
+                # Update TLDs entry
+                default_tlds_preset_string = user_prefs.get('default_tlds_preset', "")
+                if entry_tlds:
                     entry_tlds.delete(0, "end")
                     entry_tlds.insert(0, default_tlds_preset_string)
-                
+
                 log_message("Configuration updated and applied to the GUI.", "log_default")
             else:
                 log_message("Settings window closed. No settings saved event detected.", "log_default")
-            
+
             print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] AFTER settings window closed AND POTENTIAL SAVE: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
 
             if app.settings_window and not app.settings_window.winfo_exists():
                  app.settings_window = None
         except Exception as e:
-            log_message(f"Error opening or processing SettingsWindow: {e}", "error_domain")
-            if app.settings_window and hasattr(app.settings_window, 'winfo_exists') and app.settings_window.winfo_exists():
+            log_message(f"Error opening SettingsWindow: {e}", "error_domain")
+            if app.settings_window:
                 app.settings_window.destroy()
-            app.settings_window = None
+                app.settings_window = None
 
 def open_help_window():
     global app
@@ -284,7 +304,7 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
             results_queue.put(("info", "LOG: Please enter at least one base keyword."))
             results_queue.put(None); return
         for keyword_from_gui in individual_keywords:
-            if "*" in keyword_from_gui: # Check added for literal '*' in base keyword from GUI
+            if "*" in keyword_from_gui:
                 results_queue.put(("info", f"LOG: Skipping keyword with literal '*': {keyword_from_gui}"))
                 continue
             if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
@@ -335,8 +355,8 @@ def process_results_queue(results_queue):
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
-        elif item_type == "email_process_complete":
-            button_start.configure(state="normal", text="Start Checking"); return
+        elif item_type == "email_process_complete": # This case seems to be for a removed feature
+            button_start.configure(state="normal", text="Start Checking"); return # Should not be needed if email feature is gone
         elif item_type == "final_summary":
             stats = data
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
@@ -400,13 +420,7 @@ def stop_domain_checks_command():
         button_stop.configure(state="disabled", text="Stopping...")
     else: log_message("--- No active checking process to stop. ---")
 
-def handle_send_email_thread(sender_addr, password, recipient_addr, subject, body, smtp_host, smtp_port, results_queue):
-    try:
-        success = send_email(sender_addr, password, recipient_addr, subject, body, smtp_host, smtp_port)
-        if success: results_queue.put(("info", "EMAIL_SUCCESS: Email sent successfully!"))
-        else: results_queue.put(("info", "EMAIL_ERROR: Failed to send email. Please check email settings and console for detailed errors."))
-    except Exception as e: results_queue.put(("info", f"EMAIL_ERROR: Unexpected error during email sending: {str(e)}. Check console for details."))
-    finally: results_queue.put(("email_process_complete", None))
+# Removed handle_send_email_thread as email sending directly from GUI is removed
 
 # --- Input Fields and Labels (now in left_frame) ---
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
@@ -419,28 +433,29 @@ label_prefixes = customtkinter.CTkLabel( master=prefix_frame, text="Prefixes:", 
 label_prefixes.pack(side="left", padx=(0,5))
 entry_prefixes = customtkinter.CTkEntry( master=prefix_frame, placeholder_text="e.g., my, the (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_prefixes.pack(side="left", expand=True, fill="x")
-Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword.", app)
+Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword. Use '*' for wildcard.", app) # Tooltip updated
 keyword_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 keyword_frame.pack(pady=2, padx=10, fill='x')
 label_keywords = customtkinter.CTkLabel( master=keyword_frame, text="Keywords:", text_color="#FFFFFF", width=80 )
 label_keywords.pack(side="left", padx=(0,5))
-entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite, anothersite (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite (one per line or comma-sep)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_keywords.pack(side="left", expand=True, fill="x")
-Tooltip(entry_keywords, "Enter one or more comma-separated base keywords.", app)
+Tooltip(entry_keywords, "Enter one or more base keywords, comma-separated or one per line. '*' not allowed here.", app) # Tooltip updated
 suffix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 suffix_frame.pack(pady=2, padx=10, fill='x')
 label_suffixes = customtkinter.CTkLabel( master=suffix_frame, text="Suffixes:", text_color="#FFFFFF", width=80)
 label_suffixes.pack(side="left", padx=(0,5))
 entry_suffixes = customtkinter.CTkEntry( master=suffix_frame, placeholder_text="e.g., -app, -store (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_suffixes.pack(side="left", expand=True, fill="x")
-Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword.", app)
+Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword. Use '*' for wildcard.", app) # Tooltip updated
 tld_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 tld_frame.pack(pady=2, padx=10, fill='x')
 label_tlds = customtkinter.CTkLabel( master=tld_frame, text="TLDs:", text_color="#FFFFFF", width=80)
 label_tlds.pack(side="left", padx=(0,5))
 entry_tlds = customtkinter.CTkEntry( master=tld_frame, placeholder_text="e.g., com, net, org, io (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
 entry_tlds.pack(side="left", expand=True, fill="x")
-Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'.", app)
+Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'. '*' not allowed here.", app) # Tooltip updated
+
 joiner_main_frame = customtkinter.CTkFrame(master=seek_params_group_frame, fg_color="transparent")
 joiner_main_frame.pack(pady=5, padx=10, fill='x', anchor='w')
 joiner_selection_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
@@ -455,44 +470,34 @@ joiner_position_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_colo
 joiner_position_frame.pack(fill='x', pady=(5,2))
 checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword", variable=app.joiner_before_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
 checkbox_joiner_before.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_before, "Apply selected joiner before the keyword.", app)
+Tooltip(checkbox_joiner_before, "Apply selected joiner between Prefix and Keyword.", app) # Tooltip updated
 checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword", variable=app.joiner_after_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
 checkbox_joiner_after.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_after, "Apply selected joiner after the keyword.", app)
-checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both", variable=app.joiner_both_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+Tooltip(checkbox_joiner_after, "Apply selected joiner between Keyword and Suffix.", app) # Tooltip updated
+checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both Positions", variable=app.joiner_both_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold")) # Text updated
 checkbox_joiner_both.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_both, "Apply selected joiner both before AND after the keyword.", app)
+Tooltip(checkbox_joiner_both, "Apply selected joiner at both Prefix-Keyword and Keyword-Suffix junctions.", app) # Tooltip updated
+
 max_results_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 max_results_frame.pack(pady=(10,2), padx=10, fill='x')
 label_max_results = customtkinter.CTkLabel( master=max_results_frame, text="Max Results:", text_color="#FFFFFF", width=80)
 label_max_results.pack(side="left", padx=(0,5))
 entry_max_results = customtkinter.CTkEntry( master=max_results_frame, placeholder_text="0 for all", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_max_results.insert(0, default_num_domains_value)
+entry_max_results.insert(0, default_num_domains_value) # Use the determined default
 entry_max_results.pack(side="left", expand=True, fill="x")
-Tooltip(entry_max_results, "Max available domains to find per keyword. Use 0 for no limit.", app)
+Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
 registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
 registrar_frame.pack(pady=2, padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
 combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name = registrar_names[0] if registrar_names else "Default Mock" # Ensure registrar_names is not empty
-selected_registrar_obj = next((r for r in config_data.get('registrars', []) if r.get('name') == default_registrar_name), None)
-if selected_registrar_obj: combobox_registrar.set(selected_registrar_obj['name'])
-else: combobox_registrar.set(default_registrar_name)
+default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
+combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
 combobox_registrar.pack(side="left", expand=True, fill="x")
-Tooltip(combobox_registrar, "Select a (mock) registrar API for domain availability checks.", app)
+Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app) # Tooltip updated
 
-email_notify_checkbox = customtkinter.CTkCheckBox( master=left_frame, text="Send Email Notification of Results",
-                                                 text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
-email_notify_checkbox.pack(pady=(15, 5), padx=10, anchor='w')
-Tooltip(email_notify_checkbox, "Check to send domain results to the recipient email.", app)
-recipient_email_frame = customtkinter.CTkFrame(left_frame, fg_color="transparent")
-recipient_email_frame.pack(pady=2, padx=10, fill='x')
-recipient_email_label = customtkinter.CTkLabel( master=recipient_email_frame, text="To Email:", text_color="#FFFFFF", width=80)
-recipient_email_label.pack(side="left", padx=(0,5))
-recipient_email_entry = customtkinter.CTkEntry( master=recipient_email_frame, placeholder_text="recipient@example.com", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-recipient_email_entry.pack(side="left", expand=True, fill="x")
-Tooltip(recipient_email_entry, "If email notifications are enabled, results will be sent to this address.", app)
+# Email notification section removed as per previous instructions (if it was, ensure it's gone)
+# If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
 
 filter_available_switch_var = customtkinter.IntVar(value=0)
 filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show Only Available Domains",
