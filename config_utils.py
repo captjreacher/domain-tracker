@@ -6,70 +6,124 @@ CONFIG_FILE_PATH = "config.json"
 
 DEFAULT_CONFIG = {
   "registrars": [
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="}
+    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="},
+    {"name": "Namecheap API", "api_mock_url": "LIVE"} # Identifier for live API
   ],
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
   "faqs": [{"question": "Default Q", "answer": "Default A"}],
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
-    "default_num_domains_limit": 10
+    "default_num_domains_limit": 10,
+    "namecheap_api_key": "",
+    "namecheap_api_username": "",
+    "namecheap_client_ip": "",
+    "namecheap_use_sandbox": True
   }
 }
 
 def load_config():
     """Loads configuration from CONFIG_FILE_PATH.
-    Returns default config if file not found or if JSON is invalid.
+    Returns a tuple: (config_data, status_message).
+    status_message is None if successful, or an error/warning string if issues occurred.
     """
-    if not os.path.exists(CONFIG_FILE_PATH):
-        print(f"Config file not found at {CONFIG_FILE_PATH}. Creating with defaults.")
-        save_config(DEFAULT_CONFIG) # Create with defaults if not exists
-        return DEFAULT_CONFIG
+    print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    print(f"DEBUG_CONFIG: load_config - Effective CONFIG_FILE_PATH: {absolute_config_path}")
+    status_message = None
     try:
+        if not os.path.exists(CONFIG_FILE_PATH):
+            status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
+            print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
+            save_config(DEFAULT_CONFIG) # Create with defaults if not exists
+            return DEFAULT_CONFIG, status_message
+
+        print(f"DEBUG_CONFIG: load_config - {absolute_config_path} exists. Reading...")
+        try:
+            with open(CONFIG_FILE_PATH, 'r') as f_raw: raw_content = f_raw.read()
+            print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
+        except Exception as e_read:
+            print(f"DEBUG_CONFIG: load_config - Error reading raw file content: {e_read}")
+
         with open(CONFIG_FILE_PATH, 'r') as f:
             config_data = json.load(f)
-            # Basic validation: check if top-level keys exist and merge if necessary
-            # This ensures that if new keys are added to DEFAULT_CONFIG, existing user configs
-            # are updated gracefully.
-            updated = False
-            for key in DEFAULT_CONFIG.keys():
-                if key not in config_data:
-                    print(f"Warning: Key '{key}' missing in config.json. Using default for this key.")
-                    config_data[key] = DEFAULT_CONFIG[key]
-                    updated = True
-            # Optional: If you want to remove keys from config_data that are not in DEFAULT_CONFIG:
-            # extra_keys = [key for key in config_data if key not in DEFAULT_CONFIG]
-            # for key in extra_keys:
-            #     print(f"Warning: Unknown key '{key}' in config.json. It will be ignored (or removed if save is called).")
-            #     # del config_data[key] # Optionally remove
-            if updated:
-                 # If any default keys were missing and added, you might want to re-save the config.
-                 # However, be cautious if you also remove extra_keys, as this could be destructive.
-                 # For now, we'll just use the merged config in memory.
-                 # A more robust solution might involve a config migration strategy.
-                 pass # Not saving automatically here to avoid unexpected writes for now.
-            return config_data
-    except json.JSONDecodeError:
-        print(f"Error decoding JSON from {CONFIG_FILE_PATH}. Using default config.")
-        return DEFAULT_CONFIG # Fallback to default if JSON is corrupt
+
+        # Basic validation and merging with defaults for missing keys
+        updated = False
+        for key, default_value in DEFAULT_CONFIG.items():
+            if key not in config_data:
+                config_data[key] = default_value
+                updated = True
+                warning_msg = f"Warning: Key '{key}' missing in config.json. Using default value."
+                print(warning_msg)
+                if status_message is None: status_message = "" # Initialize if this is the first issue
+                status_message += warning_msg + " "
+
+        if updated:
+            status_message = (status_message if status_message else "") + "Config updated with default values for missing top-level keys. "
+            # Not saving automatically here to avoid unexpected writes. User can save via settings.
+
+        # Deep merge for user_preferences
+        if "user_preferences" in config_data and isinstance(config_data["user_preferences"], dict) and \
+           "user_preferences" in DEFAULT_CONFIG and isinstance(DEFAULT_CONFIG["user_preferences"], dict):
+
+            default_user_prefs = DEFAULT_CONFIG["user_preferences"]
+            loaded_user_prefs = config_data["user_preferences"]
+            user_prefs_updated = False
+            for pref_key, pref_default_value in default_user_prefs.items():
+                if pref_key not in loaded_user_prefs:
+                    loaded_user_prefs[pref_key] = pref_default_value
+                    user_prefs_updated = True
+                    warning_msg_pref = f"Warning: User preference key '{pref_key}' missing. Using default."
+                    print(warning_msg_pref)
+                    if status_message is None: status_message = ""
+                    status_message += warning_msg_pref + " "
+
+            if user_prefs_updated:
+                status_message = (status_message if status_message else "") + "User preferences updated with defaults. Consider saving settings."
+
+        # Check for keys in config_data that are not in DEFAULT_CONFIG (optional, for stricter validation)
+        # extra_keys = [key for key in config_data if key not in DEFAULT_CONFIG]
+        # if extra_keys:
+        #     print(f"Warning: Unknown keys found in config.json: {extra_keys}. These will be ignored.")
+        #     if status_message is None: status_message = ""
+        #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
+
+        print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA')}")
+        return config_data, status_message
+
+    except FileNotFoundError: # This case is handled by os.path.exists, but as a safeguard
+        status_message = f"Error: Config file disappeared before it could be read. Using default settings."
+        print(status_message)
+        return DEFAULT_CONFIG, status_message
+    except json.JSONDecodeError as e:
+        status_message = f"Error: Could not decode JSON from {CONFIG_FILE_PATH}. File may be corrupted. Using default settings. Details: {e}"
+        print(status_message)
+        return DEFAULT_CONFIG, status_message
     except Exception as e:
-        print(f"An unexpected error occurred loading config: {e}. Using default config.")
-        return DEFAULT_CONFIG
+        status_message = f"An unexpected error occurred while loading config: {e}. Using default settings."
+        print(status_message)
+        return DEFAULT_CONFIG, status_message
 
 
 def save_config(data):
     """Saves the given data to CONFIG_FILE_PATH as JSON."""
+    print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
+    print(f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}")
     try:
         with open(CONFIG_FILE_PATH, 'w') as f:
             json.dump(data, f, indent=2)
-        print(f"Configuration saved to {CONFIG_FILE_PATH}") # For debugging
+        # print(f"Configuration saved to {CONFIG_FILE_PATH}") # Original debug print, removed per new spec
     except Exception as e:
-        print(f"Error saving configuration to {CONFIG_FILE_PATH}: {e}")
+        print(f"Error saving configuration to {absolute_config_path}: {e}") # Used absolute_config_path here
 
 if __name__ == '__main__':
     # Test functions
     print("Testing config_utils...")
-    config = load_config()
+    config, message = load_config() # Adjusted for two return values
+    print(f"\nLoad status message: {message}")
     print("\nLoaded config:")
     print(json.dumps(config, indent=2))
 
@@ -78,7 +132,8 @@ if __name__ == '__main__':
     # config["user_preferences"]["default_num_domains_limit"] = 25
     # save_config(config)
     # print("\nRe-loading to verify save...")
-    # config = load_config()
+    # config, message = load_config() # Adjusted for two return values
+    # print(f"\nLoad status message: {message}")
     # print(json.dumps(config, indent=2))
     # if config["user_preferences"]["default_num_domains_limit"] == 25:
     #    print("Modification verified.")
