@@ -56,7 +56,7 @@
   ],
   "user_preferences": {
     "default_tlds_preset": "com,net,org,io",
-    "default_num_domains_limit": 10,
+    "default_num_domains_limit": -1,
     "namecheap_api_key": "ebd76e3cfe5e412e99cda1f4f10a887d",
     "namecheap_api_username": "mikegrobinson",
     "namecheap_client_ip": "47.72.2.179",
