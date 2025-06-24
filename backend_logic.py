@@ -186,9 +186,9 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     print(f"DEBUG check_domain: Condition part 2 (bool(nc_api_key)): {bool(nc_api_key)}")
     print(f"DEBUG check_domain: Condition part 3 (bool(nc_api_user)): {bool(nc_api_user)}")
     print(f"DEBUG check_domain: Condition part 4 (bool(nc_client_ip)): {bool(nc_client_ip)}")
-    overall_condition = registrar_choice == "Namecheap API" and nc_api_key and nc_api_user and nc_client_ip
-    print(f"DEBUG check_domain: Overall condition for live check: {overall_condition}")
+    # Define can_use_live_check based on the actual logic used by the 'if' statement
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
+    print(f"DEBUG check_domain: Overall condition for live check (can_use_live_check): {can_use_live_check}")
 
     for current_base_keyword_variant in keywords_to_process:
         if "*" in current_base_keyword_variant:
