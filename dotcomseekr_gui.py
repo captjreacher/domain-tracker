@@ -117,7 +117,6 @@ elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) an
 else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
-
 TARGET_PANEL_WIDTH = 180
 
 # --- Functions for GUI Logic ---
