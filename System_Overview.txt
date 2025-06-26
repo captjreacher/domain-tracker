@@ -1,20 +1,20 @@
 =========================
-System Overview: DotcomSeekr Application
+System Overview: DotcomSeekr Application (Release 2.0)
 =========================
 
 1. Introduction
 ---------------
-DotcomSeekr is a desktop application developed in Python using the CustomTkinter library. Its primary purpose is to assist users in finding available domain names by generating and checking variations based on user-provided keywords, prefixes, suffixes, and extensions. The application aims to provide a user-friendly interface for these tasks, along with features for managing and filtering results.
+DotcomSeekr is a desktop application developed in Python using the CustomTkinter library. Its primary purpose is to assist users in finding available domain names by generating and checking variations based on user-provided keywords, prefixes, suffixes, extensions, and joiners. The application now includes advanced options like wildcard usage in prefixes/suffixes for broader search capabilities and connectivity to live registrar APIs (specifically Namecheap) for real-time availability checks, in addition to mock testing. It aims to provide a user-friendly interface for these tasks, along with features for managing and filtering results.
 
 2. Purpose
 ----------
 The core objectives of the DotcomSeekr application are:
-    - To allow users to define multiple parameters (base keywords, prefixes, suffixes, extensions) for domain name generation.
-    - To systematically generate potential domain name combinations based on these parameters.
-    - To check the availability of these generated domain names (currently utilizing a mock backend for simulation, with future plans for live API integration).
-    - To present the availability results in a clear, organized, and filterable manner within a graphical user interface.
-    - To provide basic tools for users to manage the generated results, such as copying to clipboard or downloading.
-    - To offer a degree of customization through a configuration file for elements like default TLDs and registrar information (for future API use).
+    - To allow users to define multiple parameters (base keywords, prefixes, suffixes, extensions, joiners, and joiner positions) for domain name generation.
+    - To systematically generate potential domain name combinations based on these parameters, including wildcard expansion for prefixes and suffixes.
+    - To check the availability of these generated domain names, utilizing either a mock backend for simulation or live registrar APIs like Namecheap, based on user configuration.
+    - To present the availability results in a clear, organized, and filterable manner within a graphical user interface, with distinct color-coding.
+    - To provide basic tools for users to manage the generated results.
+    - To offer a degree of customization through a configuration file and a settings panel for elements like default TLDs, result limits, and Namecheap API credentials.
 
 3. Main Components & Technologies
 ---------------------------------
@@ -22,33 +22,38 @@ The core objectives of the DotcomSeekr application are:
     - GUI Library: CustomTkinter
     - Key Software Modules:
         - `dotcomseekr_gui.py`: Manages the user interface, event handling, and orchestrates application flow.
-        - `backend_logic.py`: Contains the core logic for domain name generation, permutation, and (mock) availability checking.
+        - `backend_logic.py`: Contains the core logic for domain name generation (including wildcard and joiner processing), permutation, live Namecheap API interaction, and mock availability checking.
         - `config_utils.py`: Handles loading and saving application settings from/to `config.json`.
-        - `config.json`: A JSON file storing application defaults, presets (e.g., for TLDs, registrars), and user-configurable data (e.g., FAQs).
+        - `settings_window.py`: Provides the UI and logic for the application's settings panel, including API configuration.
+        - `help_window.py`: Displays FAQs and help information.
+        - `config.json`: A JSON file storing application defaults, presets (e.g., for TLDs, registrars, result limits), user preferences (including API credentials), and FAQs.
 
-4. Core Functionalities (as per last fully implemented and confirmed state)
+4. Core Functionalities (Release 2.0)
 -----------------------
-    - Parametric Domain Search: Input fields for comma-separated Prefixes, Base Words, Suffixes, and Extensions.
-    - Results Limitation: User-defined limit on the number of *available* domains to find per base keyword search, and a system-level hard limit on total variations checked per base keyword (500).
-    - Mock Availability Checking: Simulates domain availability checks.
-    - Results Display: Presents domain names and their status in a primary output area, color-coded.
-    - Logging: Separate area for informational messages, errors, and system notifications.
+    - Parametric Domain Search: Input fields for comma-separated (or line-separated for keywords) Prefixes, Base Keywords, Suffixes, and Extensions.
+    - Wildcard '*' Functionality: For Prefix and Suffix fields to generate expanded variations using predefined common strings and characters (e.g., 'pre*' becomes 'preA', 'preB', 'preXYZ'). Literal '*' in base keywords are skipped.
+    - 'Joiners' Feature: Allows insertion of characters ('-', '_') between prefixes, keywords, and suffixes, with positional control.
+    - Results Limitation: User-defined limit on the number of *available* domains to find per base keyword group, and a system-level hard limit on total variations checked per base keyword group.
+    - Live & Mock Availability Checking: Supports live checks via Namecheap API (requires user configuration of API key, username, client IP, and sandbox/production choice) or falls back to mock checks if not configured or selected.
+    - Integrated Results & Log Display: A single `output_textbox` presents domain names and their status (color-coded: green for available, red for taken/error, orange for warnings, white for default) and also serves as the log area for system messages.
     - Filtering: Option to show only "Available" domains in the results.
-    - Result Actions: Buttons to "Copy Results" to clipboard and "Download Results" as a text file.
-    - Share Functionality: A "Share Results (Copy)" button that copies results to the clipboard.
-    - Collapsible UI Panel: The left input panel can be collapsed/expanded using a toggle button. Basic hide/show functionality is implemented.
-    - Branding: Application name "DotcomSeekr" (in logo placeholder), and a "Powered by MaximiseAI" footer.
-    - Placeholder buttons for "Settings" and "Help/FAQ" windows.
-    - Link to "Visit MaximiseAI" website.
+    - End-of-Run Reconciliation Statistics: Displays total domains processed, available, and not available/error at the end of a checking run.
+    - Settings Panel: Allows configuration of Namecheap API credentials (username, key, client IP, sandbox mode), TLD presets, and default launch preferences.
+    - Help/FAQ Panel: Displays frequently asked questions and answers loaded from `config.json`.
+    - Collapsible UI Panel: The left input panel can be collapsed/expanded.
+    - UI Enhancements: Relocated logo to top of right panel, updated button/control styling (colors, borders), and improved tooltips for input fields.
+    - Branding: Application name "DotcomSeekr", image logo, and a "Powered by MaximiseAI" footer.
 
 5. Development Approach Summary
 -------------------------------
 The application was developed iteratively. Initial development focused on core domain checking logic and a basic GUI. Subsequent phases involved significant UI restructuring based on user feedback, including:
 *   Rebranding to "DotcomSeekr".
-*   Implementing a two-panel layout with a collapsible input panel and a multi-section right panel.
-*   Refining input parameters (prefixes, multiple suffixes, extensions).
-*   Adding features like results filtering, log separation, result action buttons (copy/download, share).
-*   Setting up a configuration file (`config.json`).
+*   Implementing a two-panel layout with a collapsible input panel and a revised right panel (top logo, integrated output/log, action buttons area).
+*   Refining input parameters (prefixes, suffixes with wildcard support, extensions, joiners).
+*   Adding features like results filtering, live Namecheap API integration, Settings and Help/FAQ panels, and end-of-run statistics.
+*   Enhancing the configuration system (`config.json`) for more user preferences and presets.
 *   Iterative debugging of runtime errors, UI discrepancies, and build issues.
 
 Development utilized Python with the CustomTkinter library for the GUI, and standard Python libraries for file handling, threading, and queue management.
+
+[end of System_Overview.txt]
