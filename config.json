@@ -1,6 +1,60 @@
 {
-  "registrars": [
-    {
+    "registrars": [
+        {
+            "name": "Namecheap",
+            "api_mock_url": "https://api.namecheap.mock"
+        },
+        {
+            "name": "Hostinger",
+            "api_mock_url": "https://api.hostinger.mock"
+        },
+        {
+            "name": "Spaceship",
+            "api_mock_url": "https://api.spaceship.mock"
+        },
+        {
+            "name": "Default Mock",
+            "api_mock_url": "https://api.example.com/check?domain="
+        },
+        {
+            "name": "Namecheap API",
+            "api_mock_url": "LIVE"
+        }
+    ],
+    "tlds_presets": [
+        "com,net,org,io",
+        "com,net,org,dev,app",
+        "co.uk,org.uk,uk"
+    ],
+    "num_domains_presets": [
+        {
+            "label": "10 (Max)",
+            "value": 10
+        },
+        {
+            "label": "50 (Max)",
+            "value": 50
+        },
+        {
+            "label": "100 (Max)",
+            "value": 100
+        },
+        {
+            "label": "Custom",
+            "value": -1
+        }
+    ],
+    "faqs": [
+        {
+            "question": "How do I start a domain search?",
+            "answer": "Enter your desired keywords, select TLDs and suffixes, then click 'Start Checking'."
+        },
+        {
+            "question": "What if I leave TLDs blank?",
+            "answer": "The system will use a default set of common TLDs (com, net, org)."
+        }
+    ],
+    "user_preferences": {
         "default_tlds_preset": "com,net,org,io",
         "default_num_domains_limit": 100,
         "namecheap_api_username": "mikegrobinson",
@@ -8,30 +62,4 @@
         "namecheap_client_ip": "47.72.2.179",
         "namecheap_use_sandbox": false
     }
-  ],
-  "tlds_presets": [
-    "com,net,org,io",
-    "com,net,org,dev,app",
-    "co.uk,org.uk,uk"
-  ],
-  "num_domains_presets": [
-    {"label": "10 (Max)", "value": 10},
-    {"label": "50 (Max)", "value": 50},
-    {"label": "100 (Max)", "value": 100},
-    {"label": "Custom", "value": -1}
-  ],
-  "faqs": [
-    {
-      "question": "How do I start a domain search?",
-      "answer": "Enter your desired keywords, select TLDs and suffixes, then click 'Start Checking'."
-    },
-    {
-      "question": "What if I leave TLDs blank?",
-      "answer": "The system will use a default set of common TLDs (com, net, org)."
-    }
-  ],
-  "user_preferences": {
-    "default_tlds_preset": "com,net,org,io",
-    "default_num_domains_limit": 100
-  }
 }
