@@ -1,9 +1,11 @@
 {
   "registrars": [
-    {"name": "Namecheap", "api_mock_url": "https://api.namecheap.mock"},
-    {"name": "Hostinger", "api_mock_url": "https://api.hostinger.mock"},
-    {"name": "Spaceship", "api_mock_url": "https://api.spaceship.mock"},
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="}
+    {"default_tlds_preset": "com,net,org,io",
+    "default_num_domains_limit": 10,
+    "namecheap_api_username": "mikegrobinson",
+    "namecheap_api_key": "YOUR_ACTUAL_API_KEY",
+    "namecheap_client_ip": "47.72.2.179",
+    "namecheap_use_sandbox": false}
   ],
   "tlds_presets": [
     "com,net,org,io",
