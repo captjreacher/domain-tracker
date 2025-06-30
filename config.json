@@ -1,11 +1,13 @@
 {
   "registrars": [
-    {"default_tlds_preset": "com,net,org,io",
-    "default_num_domains_limit": 10,
-    "namecheap_api_username": "mikegrobinson",
-    "namecheap_api_key": "YOUR_ACTUAL_API_KEY",
-    "namecheap_client_ip": "47.72.2.179",
-    "namecheap_use_sandbox": false}
+    {
+        "default_tlds_preset": "com,net,org,io",
+        "default_num_domains_limit": 100,
+        "namecheap_api_username": "mikegrobinson",
+        "namecheap_api_key": "ebd76e3cfe5e412e99cda1f4f10a887d",
+        "namecheap_client_ip": "47.72.2.179",
+        "namecheap_use_sandbox": false
+    }
   ],
   "tlds_presets": [
     "com,net,org,io",
@@ -30,6 +32,6 @@
   ],
   "user_preferences": {
     "default_tlds_preset": "com,net,org,io",
-    "default_num_domains_limit": 10
+    "default_num_domains_limit": 100
   }
 }
