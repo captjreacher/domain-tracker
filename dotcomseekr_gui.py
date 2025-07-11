@@ -249,10 +249,11 @@ right_frame.grid_rowconfigure(1, weight=1)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
 logo_label = customtkinter.CTkLabel(master=right_frame, text="")
-# Updated logo path as per user input. Using forward slashes for consistency.
-# Note: This is an absolute path and may affect portability.
-LOGO_FILE_PATH = "C:/DEV_LOCAL/dotcomseekr/domain-tracker/dotcomseekr.ico"
+# Construct path to logo relative to the script's location for robustness
+script_dir = os.path.dirname(os.path.abspath(__file__))
+LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
 try:
+    print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
@@ -270,14 +271,21 @@ top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=1, column=0, sticky="nsew", pady=(0,5))
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+
+# box1_frame will now hold the centered buttons and take the full width.
 box1_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box1_frame.pack(side="left", fill="both", expand=True, padx=(0,5), pady=0)
-box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+# Pack box1_frame to fill the horizontal space of bottom_right_frame.
+# No need for side="left" if it's the only main child for horizontal layout.
+box1_frame.pack(fill="x", expand=True, padx=0, pady=0)
+
+# box2_frame removed to allow box1_frame to use the full width for centering.
+# box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+# box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+
 settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-settings_button.pack(pady=(10,5), padx=5, anchor="center") # Removed fill="x"
+settings_button.pack(pady=(10,5), padx=5, anchor="center") # anchor="center" will center it in the now full-width box1_frame
 help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-help_faq_button.pack(pady=(5,5), padx=5, anchor="center") # Removed fill="x"
+help_faq_button.pack(pady=(5,5), padx=5, anchor="center") # anchor="center" will center it
 # logo_display_label removed as per request
 
 def display_formatted_result(domain_name, is_available, status_msg):
@@ -429,8 +437,8 @@ def stop_domain_checks_command():
 
 # --- Input Fields and Labels (now in left_frame) ---
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
-# Increased top padding from 10 to 20 to "lower" the frame relative to the left_frame's label
-seek_params_group_frame.pack(pady=(20, 10), padx=0, fill='x', anchor='n')
+# Adjusted padding: top 20, bottom 25 (increased from 10 for more space below)
+seek_params_group_frame.pack(pady=(20, 25), padx=0, fill='x', anchor='n')
 seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
@@ -574,6 +582,13 @@ output_textbox.tag_config("warning_message", foreground="#FFA500")
 output_textbox.tag_config("log_default", foreground="#FFFFFF")
 output_textbox.configure(state="disabled")
 output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+
+# Add "Print" button below the output_textbox
+print_button = customtkinter.CTkButton(master=top_right_frame, text="Print",
+                                       fg_color="#007bff", text_color="#FFFFFF", # Example blue color
+                                       hover_color="#0056b3", font=("Arial", 12, "bold"),
+                                       command=None) # No command yet
+print_button.pack(side="top", pady=(10,0), padx=20, anchor="e") # Anchor to the right
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
