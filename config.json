@@ -42,8 +42,8 @@
         {
             "label": "Custom",
             "value": -1
-        }
-        [,
+        },
+        [
             {
               "question": "How do I start a domain search?",
               "answer": "Enter your desired base keywords in the 'Keywords' field. Optionally, add prefixes, suffixes, and specific TLDs (like com, net, ai). Choose a 'Registrar' (use 'Default Mock' for practice or 'Namecheap API' for live results if configured). Adjust 'Max Results' if needed. Then click 'Start Checking'."
@@ -79,8 +79,8 @@
             {
               "question": "What if I leave TLDs blank?",
               "answer": "If the TLDs field is empty, the application will default to checking a standard set: com, net, org."
-            }
-          ],
+            },
+          ]
     "user_preferences": {
         "default_tlds_preset": "com,net,org,io",
         "default_num_domains_limit": 100,
