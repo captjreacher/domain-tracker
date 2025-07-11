@@ -270,7 +270,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                     status_msg = "Error: Check not performed."
 
                     if can_use_live_check:
-                        time.sleep(1.5) # Added delay for rate limiting
+                        time.sleep(1.0) # Reduced delay for rate limiting
                         is_avail, status_msg = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
                     else:
                         if registrar_choice == "Namecheap API": # Credentials were missing
