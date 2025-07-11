@@ -98,7 +98,15 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
                  return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).")
             return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}")
 
-        is_avail_str = domain_check_result.get("IsAvailable")
+        # --- Added for detailed debugging of attribute parsing ---
+        print(f"DEBUG_XML: DomainCheckResult element found: {ET.tostring(domain_check_result, encoding='unicode')}")
+        print(f"DEBUG_XML: DomainCheckResult attributes: {domain_check_result.attrib}")
+        direct_get_available = domain_check_result.get("Available")
+        print(f"DEBUG_XML: domain_check_result.get('Available') result: {direct_get_available}")
+        print(f"DEBUG_XML: type of .get('Available'): {type(direct_get_available)}")
+        # --- End of added debug ---
+
+        is_avail_str = domain_check_result.get("IsAvailable") # Original line
 
         if is_avail_str == "true": return (True, "Available (Live Check)")
         elif is_avail_str == "false": return (False, "Taken (Live Check)")
