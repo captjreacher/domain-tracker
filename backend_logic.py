@@ -64,7 +64,26 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
         api_errors = errors_element.findall("namecheap:Error", ns) if errors_element is not None else []
 
         if api_errors:
-            error_messages = [err.text for err in api_errors if err.text is not None]
+            error_messages = []
+            for err in api_errors:
+                if err.text is not None:
+                    error_messages.append(err.text)
+                    # Check for specific error 1011150
+                    if err.get("Number") == "1011150":
+                        # Try to extract the detected IP from the error message
+                        # Example message: "Invalid request IP: XX.XX.XX.XX"
+                        match = re.search(r"Invalid request IP: ([\d\.]+)", err.text)
+                        detected_ip_by_namecheap = match.group(1) if match else "unknown"
+                        user_configured_ip = nc_client_ip # From function params
+                        custom_error_msg = (
+                            f"Error: Namecheap API - Invalid request IP. "
+                            f"Namecheap rejected the request because it came from IP: {detected_ip_by_namecheap}. "
+                            f"Your configured 'ClientIp' in the application is: {user_configured_ip}. "
+                            f"Please ensure the IP address {detected_ip_by_namecheap} (or your current public IP if different) "
+                            f"is whitelisted in your Namecheap API settings, and that 'namecheap_client_ip' in your "
+                            f"config.json matches this whitelisted IP."
+                        )
+                        return (False, custom_error_msg)
             return (False, f"Error: API - {', '.join(error_messages)}")
 
         command_response = root.find("namecheap:CommandResponse", ns)
@@ -249,6 +268,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                     status_msg = "Error: Check not performed."
 
                     if can_use_live_check:
+                        time.sleep(1.5) # Added delay for rate limiting
                         is_avail, status_msg = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
                     else:
                         if registrar_choice == "Namecheap API": # Credentials were missing
