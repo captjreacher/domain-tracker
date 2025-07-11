@@ -249,32 +249,52 @@ right_frame.grid_rowconfigure(1, weight=1)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
 logo_label = customtkinter.CTkLabel(master=right_frame, text="")
+# Construct path to logo relative to the script's location for robustness
+script_dir = os.path.dirname(os.path.abspath(__file__))
+LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
 try:
-    logo_image_pil = Image.open("dotcomseekr-logo.png")
+    print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
+    logo_image_pil = Image.open(LOGO_FILE_PATH)
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
-    new_height = int(TARGET_PANEL_WIDTH * aspect_ratio)
+
+    # Calculate new dimensions for 25% of the panel width
+    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.25)
+    reduced_logo_height = int(reduced_panel_width * aspect_ratio)
+
+    # Ensure minimum dimensions if calculations result in zero or very small values
+    reduced_panel_width = max(1, reduced_panel_width)
+    reduced_logo_height = max(1, reduced_logo_height)
+
     resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
-    resized_logo_pil = logo_image_pil.resize((TARGET_PANEL_WIDTH, new_height), resampling_filter)
-    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(TARGET_PANEL_WIDTH, new_height))
+    resized_logo_pil = logo_image_pil.resize((reduced_panel_width, reduced_logo_height), resampling_filter)
+    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(reduced_panel_width, reduced_logo_height))
     logo_label.configure(image=logo_ctk_image)
-except FileNotFoundError: logo_label.configure(text="[Logo: dotcomseekr-logo.png not found]", text_color="gray50", font=("Arial", 8))
-except Exception as e: logo_label.configure(text=f"[Error loading logo]", text_color="red", font=("Arial", 8)); print(f"Logo loading error: {e}")
+except FileNotFoundError:
+    logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+except Exception as e:
+    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
 logo_label.grid(row=0, column=0, sticky="ew", pady=(0,10), padx=0)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=1, column=0, sticky="nsew", pady=(0,5))
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+
+# box1_frame will now hold the centered buttons and take the full width.
 box1_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box1_frame.pack(side="left", fill="both", expand=True, padx=(0,5), pady=0)
-box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+# Pack box1_frame to fill the horizontal space of bottom_right_frame.
+# No need for side="left" if it's the only main child for horizontal layout.
+box1_frame.pack(fill="x", expand=True, padx=0, pady=0)
+
+# box2_frame removed to allow box1_frame to use the full width for centering.
+# box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+# box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+
 settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-settings_button.pack(pady=(10,5), padx=5, anchor="center", fill="x")
+settings_button.pack(pady=(10,5), padx=5, anchor="center") # anchor="center" will center it in the now full-width box1_frame
 help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-help_faq_button.pack(pady=(5,5), padx=5, anchor="center", fill="x")
-logo_display_label = customtkinter.CTkLabel(master=box1_frame, text="[DotcomSeekr]", font=customtkinter.CTkFont(size=10, weight="normal"))
-logo_display_label.pack(pady=(10,5), padx=5, anchor="center")
+help_faq_button.pack(pady=(5,5), padx=5, anchor="center") # anchor="center" will center it
+# logo_display_label removed as per request
 
 def display_formatted_result(domain_name, is_available, status_msg):
     output_textbox.configure(state="normal")
@@ -425,7 +445,8 @@ def stop_domain_checks_command():
 
 # --- Input Fields and Labels (now in left_frame) ---
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
-seek_params_group_frame.pack(pady=10, padx=0, fill='x', anchor='n')
+# Adjusted padding: top 20, bottom 25 (increased from 10 for more space below)
+seek_params_group_frame.pack(pady=(20, 25), padx=0, fill='x', anchor='n')
 seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
@@ -469,13 +490,28 @@ combobox_joiner.pack(side="left", expand=True, fill="x")
 Tooltip(combobox_joiner, "Select a character to join parts of the domain name.", app)
 joiner_position_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
 joiner_position_frame.pack(fill='x', pady=(5,2))
-checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword", variable=app.joiner_before_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+
+joiner_checkbox_font = customtkinter.CTkFont(size=11, weight="bold")
+joiner_checkbox_size = 20
+
+checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword",
+                                                 variable=app.joiner_before_var, text_color="#FFFFFF",
+                                                 font=joiner_checkbox_font,
+                                                 checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
 checkbox_joiner_before.pack(side="left", padx=5, expand=True)
 Tooltip(checkbox_joiner_before, "Apply selected joiner between Prefix and Keyword.", app) # Tooltip updated
-checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword", variable=app.joiner_after_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold"))
+
+checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword",
+                                                variable=app.joiner_after_var, text_color="#FFFFFF",
+                                                font=joiner_checkbox_font,
+                                                checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
 checkbox_joiner_after.pack(side="left", padx=5, expand=True)
 Tooltip(checkbox_joiner_after, "Apply selected joiner between Keyword and Suffix.", app) # Tooltip updated
-checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both Positions", variable=app.joiner_both_var, text_color="#FFFFFF", font=customtkinter.CTkFont(weight="bold")) # Text updated
+
+checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both Positions",
+                                               variable=app.joiner_both_var, text_color="#FFFFFF",
+                                               font=joiner_checkbox_font,
+                                               checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size) # Text updated
 checkbox_joiner_both.pack(side="left", padx=5, expand=True)
 Tooltip(checkbox_joiner_both, "Apply selected joiner at both Prefix-Keyword and Keyword-Suffix junctions.", app) # Tooltip updated
 
@@ -500,12 +536,24 @@ Tooltip(combobox_registrar, "Select a registrar API for domain availability chec
 # Email notification section removed as per previous instructions (if it was, ensure it's gone)
 # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
 
-filter_available_switch_var = customtkinter.IntVar(value=0)
+filter_available_switch_var = customtkinter.IntVar(value=0) # Default to OFF
+
+# Callback function to change knob color based on state
+def on_filter_toggle():
+    if filter_available_switch_var.get() == 1: # Switch is ON
+        filter_available_switch.configure(fg_color="#2ECC71") # Green knob
+    else: # Switch is OFF
+        filter_available_switch.configure(fg_color="#E74C3C") # Red knob
+
 filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show Only Available Domains",
                                                  font=customtkinter.CTkFont(weight="bold"),
                                                  text_color="#FFFFFF",
                                                  variable=filter_available_switch_var,
-                                                 onvalue=1, offvalue=0, fg_color="#ff4f00", progress_color="#FFA500" )
+                                                 onvalue=1, offvalue=0,
+                                                 progress_color="#2ECC71", # Green track when ON
+                                                 command=on_filter_toggle)
+# Set initial knob color based on default state (OFF = Red)
+filter_available_switch.configure(fg_color="#E74C3C")
 filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
 Tooltip(filter_available_switch, "Toggle to show only available domains in the results list.", app)
 
@@ -542,6 +590,13 @@ output_textbox.tag_config("warning_message", foreground="#FFA500")
 output_textbox.tag_config("log_default", foreground="#FFFFFF")
 output_textbox.configure(state="disabled")
 output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+
+# Add "Print" button below the output_textbox
+print_button = customtkinter.CTkButton(master=top_right_frame, text="Print",
+                                       fg_color="#007bff", text_color="#FFFFFF", # Example blue color
+                                       hover_color="#0056b3", font=("Arial", 12, "bold"),
+                                       command=None) # No command yet
+print_button.pack(side="top", pady=(10,0), padx=20, anchor="e") # Anchor to the right
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
