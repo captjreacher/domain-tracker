@@ -98,19 +98,13 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
                  return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).")
             return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}")
 
-        # --- Added for detailed debugging of attribute parsing ---
-        print(f"DEBUG_XML: DomainCheckResult element found: {ET.tostring(domain_check_result, encoding='unicode')}")
-        print(f"DEBUG_XML: DomainCheckResult attributes: {domain_check_result.attrib}")
-        direct_get_available = domain_check_result.get("Available")
-        print(f"DEBUG_XML: domain_check_result.get('Available') result: {direct_get_available}")
-        print(f"DEBUG_XML: type of .get('Available'): {type(direct_get_available)}")
-        # --- End of added debug ---
-
-        is_avail_str = domain_check_result.get("IsAvailable") # Original line
+        # Debug lines removed.
+        # The fix is to use .get("Available") instead of .get("IsAvailable")
+        is_avail_str = domain_check_result.get("Available")
 
         if is_avail_str == "true": return (True, "Available (Live Check)")
         elif is_avail_str == "false": return (False, "Taken (Live Check)")
-        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}.")
+        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}. XML Attribute was: '{domain_check_result.get('Available')}'")
 
     except requests.exceptions.Timeout: return (False, "Error: Namecheap API request timed out.")
     except requests.exceptions.HTTPError as http_err: return (False, f"Error: HTTP error {http_err.response.status_code} from Namecheap API - {http_err.response.text[:100]}...")
