@@ -43,7 +43,8 @@
             "label": "Custom",
             "value": -1
         }
-        [
+    ],
+    "help_faqs": [
             {
               "question": "How do I start a domain search?",
               "answer": "Enter your desired base keywords in the 'Keywords' field. Optionally, add prefixes, suffixes, and specific TLDs (like com, net, ai). Choose a 'Registrar' (use 'Default Mock' for practice or 'Namecheap API' for live results if configured). Adjust 'Max Results' if needed. Then click 'Start Checking'."

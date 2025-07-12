@@ -118,7 +118,7 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 180
+TARGET_PANEL_WIDTH = 270
 
 # --- Functions for GUI Logic ---
 def log_message(message, tag=None):
@@ -242,13 +242,20 @@ toggle_button_frame = customtkinter.CTkFrame( master=app, width=30, fg_color="tr
 toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
-right_frame = customtkinter.CTkFrame(app, fg_color="transparent", width=TARGET_PANEL_WIDTH + 20)
-right_frame.pack(side="left", fill="y", expand=False, padx=(5, 10), pady=(10,10))
+right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
+right_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=(10,10))
 right_frame.grid_rowconfigure(0, weight=0)
 right_frame.grid_rowconfigure(1, weight=1)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
-logo_label = customtkinter.CTkLabel(master=right_frame, text="")
+bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
+bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
+# --- Bottom Right Logo ---
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
+logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
 LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
@@ -258,8 +265,8 @@ try:
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
 
-    # Calculate new dimensions for 25% of the panel width
-    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.25)
+    # Calculate new dimensions for 50% of the panel width
+    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.5)
     reduced_logo_height = int(reduced_panel_width * aspect_ratio)
 
     # Ensure minimum dimensions if calculations result in zero or very small values
@@ -274,27 +281,27 @@ except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 except Exception as e:
     logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
-logo_label.grid(row=0, column=0, sticky="ew", pady=(0,10), padx=0)
+logo_label.pack(pady=5, padx=10)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
-top_right_frame.grid(row=1, column=0, sticky="nsew", pady=(0,5))
-bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
-bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
 
-# box1_frame will now hold the centered buttons and take the full width.
-box1_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-# Pack box1_frame to fill the horizontal space of bottom_right_frame.
-# No need for side="left" if it's the only main child for horizontal layout.
-box1_frame.pack(fill="x", expand=True, padx=0, pady=0)
+bottom_right_frame.grid_columnconfigure(0, weight=1)
+bottom_right_frame.grid_columnconfigure(1, weight=1)
 
-# box2_frame removed to allow box1_frame to use the full width for centering.
-# box2_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-# box2_frame.pack(side="left", fill="both", expand=True, padx=5, pady=0)
+# --- Bottom Left Buttons ---
+buttons_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+buttons_frame.grid(row=0, column=0, sticky="w")
 
-settings_button = customtkinter.CTkButton(box1_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-settings_button.pack(pady=(10,5), padx=5, anchor="center") # anchor="center" will center it in the now full-width box1_frame
-help_faq_button = customtkinter.CTkButton(box1_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
-help_faq_button.pack(pady=(5,5), padx=5, anchor="center") # anchor="center" will center it
-# logo_display_label removed as per request
+settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+settings_button.pack(side="left", pady=(10,5), padx=5)
+help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+help_faq_button.pack(side="left", pady=(10,5), padx=5)
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=None)
+print_button_bottom.pack(side="left", pady=(10,5), padx=5)
+
+# --- Bottom Right Logo ---
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
 
 def display_formatted_result(domain_name, is_available, status_msg):
     output_textbox.configure(state="normal")
@@ -445,8 +452,8 @@ def stop_domain_checks_command():
 
 # --- Input Fields and Labels (now in left_frame) ---
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
-# Adjusted padding: top 20, bottom 25 (increased from 10 for more space below)
-seek_params_group_frame.pack(pady=(20, 25), padx=0, fill='x', anchor='n')
+# Adjusted padding: top 20, bottom 15 (5mm approx)
+seek_params_group_frame.pack(pady=(20, 15), padx=0, fill='x', anchor='n')
 seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
@@ -524,12 +531,11 @@ entry_max_results.insert(0, default_num_domains_value) # Use the determined defa
 entry_max_results.pack(side="left", expand=True, fill="x")
 Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
 registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-registrar_frame.pack(pady=2, padx=10, fill='x')
+registrar_frame.pack(pady=(2, 15), padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
+combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00", state="disabled")
+combobox_registrar.set("Namecheap API")
 combobox_registrar.pack(side="left", expand=True, fill="x")
 Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app) # Tooltip updated
 
@@ -591,12 +597,7 @@ output_textbox.tag_config("log_default", foreground="#FFFFFF")
 output_textbox.configure(state="disabled")
 output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
-# Add "Print" button below the output_textbox
-print_button = customtkinter.CTkButton(master=top_right_frame, text="Print",
-                                       fg_color="#007bff", text_color="#FFFFFF", # Example blue color
-                                       hover_color="#0056b3", font=("Arial", 12, "bold"),
-                                       command=None) # No command yet
-print_button.pack(side="top", pady=(10,0), padx=20, anchor="e") # Anchor to the right
+# The "Print" button is now in the bottom panel
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
