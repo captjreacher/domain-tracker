@@ -72,7 +72,7 @@ collapse_expand_button = None
 
 # Set window title
 app.title("DotcomSeekr")
-app.geometry("700x500")
+app.geometry("700x700")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
@@ -635,5 +635,7 @@ results_frame.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
+
+log_message("Welcome to DotcomSeekr! Please configure your Namecheap API credentials in the Settings menu for live domain checks.", "warning_message")
 
 app.mainloop()
