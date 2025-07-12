@@ -116,7 +116,7 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 270
+TARGET_PANEL_WIDTH = 432
 
 # --- Functions for GUI Logic ---
 import webbrowser
@@ -264,27 +264,28 @@ logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
 LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
-try:
-    logo_image_pil = Image.open(LOGO_FILE_PATH)
-    original_width, original_height = logo_image_pil.size
-    aspect_ratio = original_height / original_width
+if not os.path.exists(LOGO_FILE_PATH):
+    logo_label.configure(text=f"[Logo not found at: {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+else:
+    try:
+        logo_image_pil = Image.open(LOGO_FILE_PATH)
+        original_width, original_height = logo_image_pil.size
+        aspect_ratio = original_height / original_width
 
-    # Calculate new dimensions for 25% of the panel width
-    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.25)
-    reduced_logo_height = int(reduced_panel_width * aspect_ratio)
+        # Calculate new dimensions for 25% of the panel width
+        reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.25)
+        reduced_logo_height = int(reduced_panel_width * aspect_ratio)
 
-    # Ensure minimum dimensions if calculations result in zero or very small values
-    reduced_panel_width = max(1, reduced_panel_width)
-    reduced_logo_height = max(1, reduced_logo_height)
+        # Ensure minimum dimensions if calculations result in zero or very small values
+        reduced_panel_width = max(1, reduced_panel_width)
+        reduced_logo_height = max(1, reduced_logo_height)
 
-    resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
-    resized_logo_pil = logo_image_pil.resize((reduced_panel_width, reduced_logo_height), resampling_filter)
-    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(reduced_panel_width, reduced_logo_height))
-    logo_label.configure(image=logo_ctk_image)
-except FileNotFoundError:
-    logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
-except Exception as e:
-    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+        resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
+        resized_logo_pil = logo_image_pil.resize((reduced_panel_width, reduced_logo_height), resampling_filter)
+        logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(reduced_panel_width, reduced_logo_height))
+        logo_label.configure(image=logo_ctk_image)
+    except Exception as e:
+        logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 logo_label.pack(pady=5, padx=10)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -319,17 +320,37 @@ def print_results():
     include_unavailable = print_unavailable_checkbox.get() == 1
 
     for child in results_frame.winfo_children():
-        if isinstance(child, customtkinter.CTkFrame): # Each result is in a frame
-            domain_label = child.winfo_children()[0]
-            domain_name = domain_label.cget("text")
+        if isinstance(child, customtkinter.CTkFrame):  # Each result is in a frame
+            # Find the clickable label which holds the domain name
+            domain_label = None
+            for widget in child.winfo_children():
+                if isinstance(widget, customtkinter.CTkLabel) and hasattr(widget, "url"):
+                    domain_label = widget
+                    break
 
-            if "LOG:" in domain_name:
-                continue
+            if domain_label:
+                domain_name = domain_label.cget("text")
+                if "LOG:" in domain_name:
+                    continue
 
-            if len(child.winfo_children()) > 1 and isinstance(child.winfo_children()[1], customtkinter.CTkButton): # Available domain
-                report += f"  - {domain_name}: Available\n"
-            elif include_unavailable: # Unavailable domain
-                report += f"  - {domain_name}\n"
+                # Check if it's an available domain by looking for a 'Buy Now' button
+                is_available = any(isinstance(w, customtkinter.CTkButton) and w.cget("text") == "Buy Now" for w in child.winfo_children())
+
+                if is_available:
+                    report += f"  - {domain_name}: Available\n"
+                elif include_unavailable:
+                    # This part is tricky because unavailable domains are just single labels
+                    # We need to distinguish them from log messages
+                    if not any(isinstance(w, customtkinter.CTkButton) for w in child.winfo_children()):
+                         report += f"  - {domain_name}\n"
+
+            # Also handle log messages if needed, or just skip
+            elif include_unavailable:
+                # This could be a log or unavailable domain, check the text
+                log_label = child.winfo_children()[0]
+                log_text = log_label.cget("text")
+                if "LOG:" not in log_text:
+                    report += f"  - {log_text}\n"
 
     print(report)
 
