@@ -23,8 +23,6 @@ import queue
 from PIL import Image
 import os
 
-print(f"DEBUG_GUI: dotcomseekr_gui.py started. CWD: {os.getcwd()}")
-print(f"DEBUG_GUI: config_utils.CONFIG_FILE_PATH is {os.path.abspath(C_CONFIG_FILE_PATH)}")
 
 # --- Tooltip Helper Class ---
 class Tooltip:
@@ -118,18 +116,30 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 180
+TARGET_PANEL_WIDTH = 270
 
 # --- Functions for GUI Logic ---
+import webbrowser
+
+def create_clickable_label(parent, text, url):
+    """Creates a clickable label that opens a URL."""
+    label = customtkinter.CTkLabel(parent, text=text, text_color="#6495ED", cursor="hand2")
+    label.pack(side="left", padx=(5, 10))
+    label.bind("<Button-1>", lambda e: webbrowser.open_new_tab(url))
+    return label
+
 def log_message(message, tag=None):
-    if 'output_textbox' in globals() and output_textbox and hasattr(output_textbox, 'winfo_exists') and output_textbox.winfo_exists():
-        output_textbox.configure(state="normal")
-        log_entry = f"LOG: {message}\n"
-        if tag: output_textbox.insert("end", log_entry, tag)
-        else: output_textbox.insert("end", log_entry, "log_default")
-        output_textbox.see("end")
-        output_textbox.configure(state="disabled")
-    else: print(f"Log (output_textbox not ready): {message}")
+    """Adds a log message to the results frame."""
+    color = "white"
+    if tag == "error_domain":
+        color = "#E74C3C"
+    elif tag == "available_domain":
+        color = "#2ECC71"
+    elif tag == "warning_message":
+        color = "#FFA500"
+
+    log_label = customtkinter.CTkLabel(results_frame, text=f"LOG: {message}", text_color=color, wraplength=right_frame.winfo_width() - 40)
+    log_label.pack(anchor="w", padx=5, pady=2)
 
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
@@ -156,7 +166,6 @@ def open_settings_window():
         app.settings_window.focus()
         app.settings_window.grab_set()
     else:
-        print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] before opening: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         try:
             current_settings_window = SettingsWindow(app)
             app.settings_window = current_settings_window
@@ -218,7 +227,6 @@ def open_settings_window():
             else:
                 log_message("Settings window closed. No settings saved event detected.", "log_default")
 
-            print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] AFTER settings window closed AND POTENTIAL SAVE: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
 
             if app.settings_window and not app.settings_window.winfo_exists():
                  app.settings_window = None
@@ -251,19 +259,18 @@ right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-logo_frame.grid(row=0, column=1, sticky="e")
+logo_frame.grid(row=0, column=1, sticky="se") # Align to the bottom-right
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
 LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
 try:
-    print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
 
-    # Calculate new dimensions for 50% of the panel width
-    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.5)
+    # Calculate new dimensions for 25% of the panel width
+    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.25)
     reduced_logo_height = int(reduced_panel_width * aspect_ratio)
 
     # Ensure minimum dimensions if calculations result in zero or very small values
@@ -277,7 +284,7 @@ try:
 except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 except Exception as e:
-    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
+    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 logo_label.pack(pady=5, padx=10)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -293,29 +300,76 @@ settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", comman
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
-print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=None)
+def print_results():
+    """Prints a formatted report of the current search results."""
+    report = "DotcomSeekr Search Report\n"
+    report += f"Date: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+
+    # Add control parameters
+    report += "Search Parameters:\n"
+    report += f"  - Prefixes: {entry_prefixes.get()}\n"
+    report += f"  - Keywords: {entry_keywords.get()}\n"
+    report += f"  - Suffixes: {entry_suffixes.get()}\n"
+    report += f"  - TLDs: {entry_tlds.get()}\n"
+    report += f"  - Joiner: {app.joiner_var.get()}\n"
+    report += f"  - Max Results: {entry_max_results.get()}\n\n"
+
+    report += "Search Results:\n"
+
+    include_unavailable = print_unavailable_checkbox.get() == 1
+
+    for child in results_frame.winfo_children():
+        if isinstance(child, customtkinter.CTkFrame): # Each result is in a frame
+            domain_label = child.winfo_children()[0]
+            domain_name = domain_label.cget("text")
+
+            if "LOG:" in domain_name:
+                continue
+
+            if len(child.winfo_children()) > 1 and isinstance(child.winfo_children()[1], customtkinter.CTkButton): # Available domain
+                report += f"  - {domain_name}: Available\n"
+            elif include_unavailable: # Unavailable domain
+                report += f"  - {domain_name}\n"
+
+    print(report)
+
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=print_results)
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
+
+print_unavailable_checkbox = customtkinter.CTkCheckBox(buttons_frame, text="Include unavailable", text_color="#FFFFFF", font=("Arial", 10))
+print_unavailable_checkbox.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 logo_frame.grid(row=0, column=1, sticky="e")
 
 def display_formatted_result(domain_name, is_available, status_msg):
-    output_textbox.configure(state="normal")
-    tag_name = "available_domain" if is_available else ("error_domain" if "Failed: HTTP" in status_msg else "unavailable_domain")
-    output_textbox.insert("end", f"{domain_name}: {status_msg}\n", tag_name)
-    output_textbox.see("end")
-    output_textbox.configure(state="disabled")
+    """Displays a single domain result in the results_frame."""
+    result_entry_frame = customtkinter.CTkFrame(results_frame, fg_color="transparent")
+    result_entry_frame.pack(fill="x", pady=2)
+
+    if is_available:
+        # Affiliate link - replace with your actual affiliate details
+        affiliate_user = "your_affiliate_user"
+        affiliate_id = "your_affiliate_id"
+        buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_name}&affid={affiliate_id}&utm_source=affiliate&utm_medium=banner&utm_campaign={affiliate_user}"
+
+        create_clickable_label(result_entry_frame, domain_name, f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_name}")
+
+        buy_button = customtkinter.CTkButton(result_entry_frame, text="Buy Now", width=80,
+                                             command=lambda u=buy_url: webbrowser.open_new_tab(u))
+        buy_button.pack(side="right", padx=(0, 5))
+
+        status_label = customtkinter.CTkLabel(result_entry_frame, text=status_msg, text_color="#2ECC71")
+        status_label.pack(side="left", padx=(0, 5))
+    else:
+        status_label = customtkinter.CTkLabel(result_entry_frame, text=f"{domain_name}: {status_msg}", text_color="#E74C3C")
+        status_label.pack(anchor="w", padx=5)
 
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
                                results_queue, stop_event):
-    print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG domain_check_thread_target: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG domain_check_thread_target: nc_use_sandbox = {nc_use_sandbox}")
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -369,19 +423,16 @@ def process_results_queue(results_queue):
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
-            if item_type == "stopped" and email_notify_checkbox.get() == 1:
-                log_message("Checks stopped. Email notification skipped.", "error_domain")
             return
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
             domain, available, status = data
-            if not (show_only_available and not available): display_formatted_result(domain, available, status)
+            if not (show_only_available and not available):
+                display_formatted_result(domain, available, status)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
-        elif item_type == "email_process_complete": # This case seems to be for a removed feature
-            button_start.configure(state="normal", text="Start Checking"); return # Should not be needed if email feature is gone
         elif item_type == "final_summary":
             stats = data
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
@@ -391,7 +442,6 @@ def process_results_queue(results_queue):
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
-            print("\n" + summary_message + "\n")
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
@@ -416,11 +466,6 @@ def start_domain_checks_command():
     nc_client_ip = user_prefs.get('namecheap_client_ip', '')
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
 
-    print(f"DEBUG start_domain_checks_command: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG start_domain_checks_command: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG start_domain_checks_command: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG start_domain_checks_command: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG start_domain_checks_command: nc_use_sandbox = {nc_use_sandbox}")
 
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
@@ -528,14 +573,13 @@ entry_max_results.insert(0, default_num_domains_value) # Use the determined defa
 entry_max_results.pack(side="left", expand=True, fill="x")
 Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
 registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-registrar_frame.pack(pady=2, padx=10, fill='x')
+registrar_frame.pack(pady=(2, 20), padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
+combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
+combobox_registrar.set("Namecheap API")
+combobox_registrar.configure(state="disabled")
 combobox_registrar.pack(side="left", expand=True, fill="x")
-Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app) # Tooltip updated
 
 # Email notification section removed as per previous instructions (if it was, ensure it's gone)
 # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
@@ -579,21 +623,13 @@ powered_by_label = customtkinter.CTkLabel( master=left_frame, text="Powered By M
 powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 
 # --- Output Area (now in top_right_frame) ---
-output_textbox = customtkinter.CTkTextbox(
+results_frame = customtkinter.CTkScrollableFrame(
     master=top_right_frame,
-    text_color="#FFFFFF",
     fg_color="#2B2B2B",
     border_width=2,
-    border_color="#333333",
-    wrap="word"
+    border_color="#333333"
 )
-output_textbox.tag_config("available_domain", foreground="#2ECC71")
-output_textbox.tag_config("unavailable_domain", foreground="#E74C3C")
-output_textbox.tag_config("error_domain", foreground="#E74C3C")
-output_textbox.tag_config("warning_message", foreground="#FFA500")
-output_textbox.tag_config("log_default", foreground="#FFFFFF")
-output_textbox.configure(state="disabled")
-output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+results_frame.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
 # The "Print" button is now in the bottom panel
 
