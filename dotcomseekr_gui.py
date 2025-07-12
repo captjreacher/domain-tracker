@@ -118,7 +118,7 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 180
+TARGET_PANEL_WIDTH = 270
 
 # --- Functions for GUI Logic ---
 def log_message(message, tag=None):
@@ -250,6 +250,9 @@ right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
+# --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 logo_frame.grid(row=0, column=1, sticky="e")
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
@@ -528,12 +531,11 @@ entry_max_results.insert(0, default_num_domains_value) # Use the determined defa
 entry_max_results.pack(side="left", expand=True, fill="x")
 Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
 registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-registrar_frame.pack(pady=2, padx=10, fill='x')
+registrar_frame.pack(pady=(2, 15), padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
+combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00", state="disabled")
+combobox_registrar.set("Namecheap API")
 combobox_registrar.pack(side="left", expand=True, fill="x")
 Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app) # Tooltip updated
 
