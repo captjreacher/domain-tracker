@@ -63,10 +63,10 @@ app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) ---
 try:
-    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
 except Exception as e:
     print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
-    powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
 # --- Global Panel State ---
@@ -257,14 +257,16 @@ collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, te
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
 right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
 right_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=(10,10))
-right_frame.grid_rowconfigure(0, weight=0)
-right_frame.grid_rowconfigure(1, weight=1)
+right_frame.grid_rowconfigure(0, weight=1)
+right_frame.grid_rowconfigure(1, weight=0)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
-logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-logo_frame.grid(row=0, column=1, sticky="se") # Align to the bottom-right
+buttons_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+buttons_frame.grid(row=1, column=0, sticky="ew", pady=(5,0))
+logo_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+logo_frame.grid(row=2, column=0, sticky="s", pady=(5,0))
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -272,20 +274,16 @@ LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "dotcomseekr logo.ico"
 try:
     print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
+
+    # Resize the logo to 150px width, maintaining aspect ratio
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
-
-    # Calculate new dimensions for 50% of the panel width
-    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.5)
-    reduced_logo_height = int(reduced_panel_width * aspect_ratio)
-
-    # Ensure minimum dimensions if calculations result in zero or very small values
-    reduced_panel_width = max(1, reduced_panel_width)
-    reduced_logo_height = max(1, reduced_logo_height)
+    new_width = 150
+    new_height = int(new_width * aspect_ratio)
 
     resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
-    resized_logo_pil = logo_image_pil.resize((reduced_panel_width, reduced_logo_height), resampling_filter)
-    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(reduced_panel_width, reduced_logo_height))
+    resized_logo_pil = logo_image_pil.resize((new_width, new_height), resampling_filter)
+    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(new_width, new_height))
     logo_label.configure(image=logo_ctk_image)
 except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
@@ -299,9 +297,6 @@ bottom_right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame.grid_columnconfigure(1, weight=1)
 
 # --- Bottom Left Buttons ---
-buttons_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-buttons_frame.grid(row=0, column=0, sticky="w")
-
 settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
