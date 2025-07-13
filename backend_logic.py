@@ -26,7 +26,6 @@ def simple_mock_domain_check(domain_name):
     Basic mock: simulate some taken, some available.
     This is used if Namecheap API is not selected or credentials are an issue.
     """
-    # print(f"DEBUG: Using simple_mock_domain_check for {domain_name}")
     time.sleep(0.05) # Simulate latency
     # More likely to be available to better test result accumulation
     if "taken" in domain_name or "error" in domain_name or random.choice([False, False, False, True]): # ~25% taken
@@ -53,10 +52,8 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
     }
 
     try:
-        print(f"DEBUG: Calling Namecheap API: {api_endpoint} with params: {params}")
         response = requests.get(api_endpoint, params=params, timeout=20)
         response.raise_for_status()
-        print(f"DEBUG: Namecheap API raw response: {response.text}")
 
         root = ET.fromstring(response.content)
         ns = {'namecheap': 'http://api.namecheap.com/xml.response'}
@@ -204,13 +201,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     available_found_count = 0
     variations_checked_count = 0
 
-    print(f"DEBUG check_domain: Condition part 1 (registrar_choice == 'Namecheap API'): {registrar_choice == 'Namecheap API'}")
-    print(f"DEBUG check_domain: Condition part 2 (bool(nc_api_key)): {bool(nc_api_key)}")
-    print(f"DEBUG check_domain: Condition part 3 (bool(nc_api_user)): {bool(nc_api_user)}")
-    print(f"DEBUG check_domain: Condition part 4 (bool(nc_client_ip)): {bool(nc_client_ip)}")
-    # Define can_use_live_check based on the actual logic used by the 'if' statement
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
-    print(f"DEBUG check_domain: Overall condition for live check (can_use_live_check): {can_use_live_check}")
 
     for current_base_keyword_variant in keywords_to_process:
         if "*" in current_base_keyword_variant:
@@ -307,12 +298,9 @@ def send_email(sender_email_addr, sender_password, recipient_email_addr,
     msg['From'] = sender_email_addr
     msg['To'] = recipient_email_addr
     try:
-        print(f"Attempting to send email via {smtp_server_host}:{smtp_server_port} from {sender_email_addr} to {recipient_email_addr}")
         with smtplib.SMTP_SSL(smtp_server_host, smtp_server_port) as smtp:
             smtp.login(sender_email_addr, sender_password)
             smtp.sendmail(sender_email_addr, [recipient_email_addr], msg.as_string())
-        print("Email sent successfully through backend_logic!")
         return True
     except Exception as e:
-        print(f"Error sending email through backend_logic: {e}")
         return False

@@ -26,8 +26,6 @@ from PIL import Image
 import os
 import webbrowser
 
-print(f"DEBUG_GUI: dotcomseekr_gui.py started. CWD: {os.getcwd()}")
-print(f"DEBUG_GUI: config_utils.CONFIG_FILE_PATH is {os.path.abspath(C_CONFIG_FILE_PATH)}")
 
 # --- Tooltip Helper Class ---
 class Tooltip:
@@ -121,9 +119,18 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 180
+TARGET_PANEL_WIDTH = 432
 
 # --- Functions for GUI Logic ---
+import webbrowser
+
+def create_clickable_label(parent, text, url):
+    """Creates a clickable label that opens a URL."""
+    label = customtkinter.CTkLabel(parent, text=text, text_color="#6495ED", cursor="hand2")
+    label.pack(side="left", padx=(5, 10))
+    label.bind("<Button-1>", lambda e: webbrowser.open_new_tab(url))
+    return label
+
 def log_message(message, tag=None):
     if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
         log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
@@ -164,7 +171,6 @@ def open_settings_window():
         app.settings_window.focus()
         app.settings_window.grab_set()
     else:
-        print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] before opening: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
         try:
             current_settings_window = SettingsWindow(app)
             app.settings_window = current_settings_window
@@ -226,7 +232,6 @@ def open_settings_window():
             else:
                 log_message("Settings window closed. No settings saved event detected.", "log_default")
 
-            print(f"DEBUG_GUI: open_settings_window - Global config_data['user_preferences'] AFTER settings window closed AND POTENTIAL SAVE: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
 
             if app.settings_window and not app.settings_window.winfo_exists():
                  app.settings_window = None
@@ -259,7 +264,7 @@ right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-logo_frame.grid(row=0, column=1, sticky="e")
+logo_frame.grid(row=0, column=1, sticky="se") # Align to the bottom-right
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -303,6 +308,9 @@ help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", comman
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
 print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
+
+print_unavailable_checkbox = customtkinter.CTkCheckBox(buttons_frame, text="Include unavailable", text_color="#FFFFFF", font=("Arial", 10))
+print_unavailable_checkbox.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
@@ -408,8 +416,6 @@ def process_results_queue(results_queue):
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
-            if item_type == "stopped" and email_notify_checkbox.get() == 1:
-                log_message("Checks stopped. Email notification skipped.", "error_domain")
             return
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
@@ -421,8 +427,6 @@ def process_results_queue(results_queue):
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
-        elif item_type == "email_process_complete": # This case seems to be for a removed feature
-            button_start.configure(state="normal", text="Start Checking"); return # Should not be needed if email feature is gone
         elif item_type == "final_summary":
             stats = data
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
@@ -432,7 +436,6 @@ def process_results_queue(results_queue):
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
-            print("\n" + summary_message + "\n")
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
@@ -459,11 +462,6 @@ def start_domain_checks_command():
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
     nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
 
-    print(f"DEBUG start_domain_checks_command: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG start_domain_checks_command: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG start_domain_checks_command: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG start_domain_checks_command: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG start_domain_checks_command: nc_use_sandbox = {nc_use_sandbox}")
 
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
@@ -571,14 +569,13 @@ entry_max_results.insert(0, default_num_domains_value) # Use the determined defa
 entry_max_results.pack(side="left", expand=True, fill="x")
 Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
 registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-registrar_frame.pack(pady=2, padx=10, fill='x')
+registrar_frame.pack(pady=(2, 20), padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
+combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
+combobox_registrar.set("Namecheap API")
+combobox_registrar.configure(state="disabled")
 combobox_registrar.pack(side="left", expand=True, fill="x")
-Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app) # Tooltip updated
 
 # Email notification section removed as per previous instructions (if it was, ensure it's gone)
 # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
@@ -634,5 +631,7 @@ output_scrollable_frame.pack(side="top", fill="both", expand=True, padx=0, pady=
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
+
+log_message("Welcome to DotcomSeekr! Please configure your Namecheap API credentials in the Settings menu for live domain checks.", "warning_message")
 
 app.mainloop()

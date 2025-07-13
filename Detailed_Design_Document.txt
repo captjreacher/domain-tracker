@@ -100,7 +100,7 @@ This document provides a detailed design specification for the DotcomSeekr appli
         - `registrars`: List of registrar configurations (e.g., `{"name": "Namecheap API", "api_mock_url": "LIVE"}`).
         - `tlds_presets`: List of common TLD strings.
         - `num_domains_presets`: List of objects with "label" and "value" for max results.
-        - `faqs`: List of question/answer objects for the Help window.
+        - `help_faqs`: List of question/answer objects for the Help window.
         - `user_preferences`: Default TLD preset string, default number of domains limit (value and label), `namecheap_api_key`, `namecheap_api_username`, `namecheap_client_ip`, `namecheap_use_sandbox` (boolean), default registrar name.
     2.3.2. **`config_utils.py` Helper Functions:** `load_config()` (creates default if missing/corrupt, performs deep merge for user_preferences) and `save_config()`.
     2.3.3. Application loads initial UI values (default registrar, TLDs, max results) from `config.json`'s `user_preferences` on startup. Settings window allows modification and saving of these preferences.

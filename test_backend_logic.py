@@ -52,11 +52,12 @@ class TestBackendLogic(unittest.TestCase):
         original_is_domain_available = is_domain_available # Save original
 
         # Mock is_domain_available to always return True (available)
-        def mock_is_domain_available_true(domain_name):
+        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
             return (True, "Available")
 
         backend_logic = __import__('backend_logic') # Import module to allow patching
         backend_logic.is_domain_available = mock_is_domain_available_true
+        backend_logic.simple_mock_domain_check = lambda domain_name: (True, "Available")
 
         prefixes = ""
         base = "limittest"
