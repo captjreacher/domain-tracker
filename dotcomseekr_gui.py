@@ -4,9 +4,11 @@
 try:
     from settings_window import SettingsWindow
     from help_window import HelpWindow
+    from print_window import PrintWindow
 except ImportError as e:
-    SettingsWindow = None # Placeholder if import fails
+    SettingsWindow = None
     HelpWindow = None
+    PrintWindow = None
     print(f"Error importing window class: {e}")
 
 
@@ -16,12 +18,13 @@ except ImportError as e:
 # Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
 
 import customtkinter
-from backend_logic import check_domain # Removed send_email as it's not used directly by GUI after changes
+from backend_logic import check_domain
 from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
 import threading
 import queue
 from PIL import Image
 import os
+import webbrowser
 
 print(f"DEBUG_GUI: dotcomseekr_gui.py started. CWD: {os.getcwd()}")
 print(f"DEBUG_GUI: config_utils.CONFIG_FILE_PATH is {os.path.abspath(C_CONFIG_FILE_PATH)}")
@@ -74,7 +77,7 @@ collapse_expand_button = None
 
 # Set window title
 app.title("DotcomSeekr")
-app.geometry("700x500")
+app.geometry("700x750")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
@@ -122,14 +125,19 @@ TARGET_PANEL_WIDTH = 180
 
 # --- Functions for GUI Logic ---
 def log_message(message, tag=None):
-    if 'output_textbox' in globals() and output_textbox and hasattr(output_textbox, 'winfo_exists') and output_textbox.winfo_exists():
-        output_textbox.configure(state="normal")
-        log_entry = f"LOG: {message}\n"
-        if tag: output_textbox.insert("end", log_entry, tag)
-        else: output_textbox.insert("end", log_entry, "log_default")
-        output_textbox.see("end")
-        output_textbox.configure(state="disabled")
-    else: print(f"Log (output_textbox not ready): {message}")
+    if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
+        log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+        log_entry_frame.pack(fill="x", pady=1, padx=5)
+
+        log_color = "#FFFFFF" # Default color
+        if tag == "error_domain": log_color = "#E74C3C"
+        elif tag == "available_domain": log_color = "#2ECC71"
+        elif tag == "warning_message": log_color = "#FFA500"
+
+        log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
+        log_label.pack(side="left", anchor="w")
+    else:
+        print(f"Log (output frame not ready): {message}")
 
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
@@ -255,7 +263,7 @@ logo_frame.grid(row=0, column=1, sticky="e")
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
-LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
+LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "dotcomseekr logo.ico"))
 try:
     print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
@@ -293,24 +301,54 @@ settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", comman
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
-print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=None)
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 logo_frame.grid(row=0, column=1, sticky="e")
 
-def display_formatted_result(domain_name, is_available, status_msg):
-    output_textbox.configure(state="normal")
-    tag_name = "available_domain" if is_available else ("error_domain" if "Failed: HTTP" in status_msg else "unavailable_domain")
-    output_textbox.insert("end", f"{domain_name}: {status_msg}\n", tag_name)
-    output_textbox.see("end")
-    output_textbox.configure(state="disabled")
+results_data = []
+
+def open_print_window():
+    if not PrintWindow:
+        log_message("Error: PrintWindow class not available. Import might have failed.", "error_domain")
+        return
+    print_window = PrintWindow(app, results_data)
+    print_window.grab_set()
+
+def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
+    # This function will now create a frame for each result line
+    result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+    result_frame.pack(fill="x", pady=2, padx=5)
+
+    # Domain Name Label (Clickable)
+    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True))
+    domain_label.pack(side="left", padx=(0, 10))
+    if is_available and search_url:
+        domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
+        Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
+
+    # Status Label
+    status_color = "#2ECC71" if is_available else "#E74C3C"
+    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color)
+    status_label.pack(side="left", padx=(0, 10))
+
+    # Buy Now Button
+    if is_available and buy_url:
+        buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
+                                             command=lambda url=buy_url: webbrowser.open_new_tab(url),
+                                             fg_color="#2ECC71", hover_color="#27AE60")
+        buy_button.pack(side="right", padx=(10, 0))
+    # Add a spacer to push everything to the left
+    spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
+    spacer.pack(side="left", expand=True, fill="x")
+
 
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               results_queue, stop_event):
+                               nc_affiliate_id, results_queue, stop_event):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -339,7 +377,8 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
-                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox):
+                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
+                nc_affiliate_id=nc_affiliate_id):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
                     _, _, stats_dict = item_from_backend
@@ -375,8 +414,10 @@ def process_results_queue(results_queue):
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status = data
-            if not (show_only_available and not available): display_formatted_result(domain, available, status)
+            domain, available, status, search_url, buy_url = data
+            results_data.append(data)
+            if not (show_only_available and not available):
+                display_formatted_result(domain, available, status, search_url, buy_url)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
@@ -400,6 +441,7 @@ def process_results_queue(results_queue):
 
 def start_domain_checks_command():
     log_message("Starting domain checks...")
+    results_data.clear()
     prefixes_str = entry_prefixes.get()
     keywords_str = entry_keywords.get()
     tlds_str = entry_tlds.get()
@@ -415,6 +457,7 @@ def start_domain_checks_command():
     nc_api_key = user_prefs.get('namecheap_api_key', '')
     nc_client_ip = user_prefs.get('namecheap_client_ip', '')
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
+    nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
 
     print(f"DEBUG start_domain_checks_command: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG start_domain_checks_command: nc_api_user = '{nc_api_user}'")
@@ -432,7 +475,7 @@ def start_domain_checks_command():
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
-              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
+              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
               results_q, app.stop_event),
         daemon=True )
     thread.start()
@@ -579,21 +622,13 @@ powered_by_label = customtkinter.CTkLabel( master=left_frame, text="Powered By M
 powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
 
 # --- Output Area (now in top_right_frame) ---
-output_textbox = customtkinter.CTkTextbox(
+output_scrollable_frame = customtkinter.CTkScrollableFrame(
     master=top_right_frame,
-    text_color="#FFFFFF",
     fg_color="#2B2B2B",
     border_width=2,
-    border_color="#333333",
-    wrap="word"
+    border_color="#333333"
 )
-output_textbox.tag_config("available_domain", foreground="#2ECC71")
-output_textbox.tag_config("unavailable_domain", foreground="#E74C3C")
-output_textbox.tag_config("error_domain", foreground="#E74C3C")
-output_textbox.tag_config("warning_message", foreground="#FFA500")
-output_textbox.tag_config("log_default", foreground="#FFFFFF")
-output_textbox.configure(state="disabled")
-output_textbox.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+output_scrollable_frame.pack(side="top", fill="both", expand=True, padx=0, pady=0)
 
 # The "Print" button is now in the bottom panel
 
