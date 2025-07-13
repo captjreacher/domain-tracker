@@ -304,9 +304,6 @@ help_faq_button.pack(side="left", pady=(10,5), padx=5)
 print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
 
-print_unavailable_checkbox = customtkinter.CTkCheckBox(buttons_frame, text="Include unavailable", text_color="#FFFFFF", font=("Arial", 10))
-print_unavailable_checkbox.pack(side="left", pady=(10,5), padx=5)
-
 # --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
 logo_frame.grid(row=0, column=1, sticky="e")
@@ -317,7 +314,7 @@ def open_print_window():
     if not PrintWindow:
         log_message("Error: PrintWindow class not available. Import might have failed.", "error_domain")
         return
-    print_window = PrintWindow(app, results_data)
+    print_window = PrintWindow(app, data_to_print=results_data)
     print_window.grab_set()
 
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
