@@ -130,9 +130,15 @@ def generate_smart_keyword_variations(base_keyword):
     return [base_keyword.strip()] if base_keyword.strip() else []
 
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
-                 max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None, # Added registrar_choice default
+                 max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True):
+                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id=""):
+    print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
+    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
+    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
+    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
+    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
+    print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
     if not base_keyword.strip(): return
 
     original_user_keyword = base_keyword.strip()
@@ -271,11 +277,17 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
                     if is_avail:
                         available_found_count += 1
-                        yield (domain_to_check, True, status_msg)
+                        # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
+                        if registrar_choice == "Namecheap API" and nc_affiliate_id:
+                            search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
+                            buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
+                        else:
+                            search_url, buy_url = "", ""
+                        yield (domain_to_check, True, status_msg, search_url, buy_url)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
                     else:
-                        yield (domain_to_check, False, status_msg)
+                        yield (domain_to_check, False, status_msg, "", "")
 
     yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
 

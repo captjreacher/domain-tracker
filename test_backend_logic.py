@@ -23,7 +23,7 @@ class TestBackendLogic(unittest.TestCase):
         for item in check_domain(prefixes, base, suffixes, extensions):
             # Only collect actual domain results, not summary
             if item[0] != "keyword_group_summary":
-                domain, available, status = item
+                domain, available, status, search_url, buy_url = item
                 generated_domains.append(domain)
 
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
@@ -72,7 +72,7 @@ class TestBackendLogic(unittest.TestCase):
             all_yielded_items.append(item)
             if item[0] != "keyword_group_summary" and item[0] != "system_limit" and item[0] != "stopped":
                 # Assuming domain results are (domain_name, available_bool, status_msg)
-                domain, available, status = item
+                domain, available, status, search_url, buy_url = item
                 domain_results.append(item)
                 if available:
                     available_count +=1
