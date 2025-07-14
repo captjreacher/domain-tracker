@@ -17,7 +17,7 @@ class PrintWindow(ctk.CTkToplevel):
         self.title_label = ctk.CTkLabel(self.header_frame, text="Print Results", font=ctk.CTkFont(size=16, weight="bold"))
         self.title_label.pack(side="left")
 
-        self.print_button_header = ctk.CTkButton(self.header_frame, text="Print Now", command=self.print_content)
+        self.print_button_header = ctk.CTkButton(self.header_frame, text="Download Now", command=self.print_content)
         self.print_button_header.pack(side="right")
 
         self.text_area = ctk.CTkTextbox(self, wrap="word", font=("Courier", 10))

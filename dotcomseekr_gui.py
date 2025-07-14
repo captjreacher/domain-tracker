@@ -301,7 +301,7 @@ settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", comman
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
-print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
