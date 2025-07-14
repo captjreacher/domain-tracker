@@ -270,7 +270,7 @@ logo_frame.grid(row=2, column=0, sticky="s", pady=(5,0))
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
-LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "dotcomseekr logo.ico"))
+LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
 try:
     print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
