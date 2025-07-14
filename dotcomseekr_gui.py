@@ -320,10 +320,10 @@ def open_print_window():
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
     # This function will now create a frame for each result line
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=2, padx=5)
+    result_frame.pack(fill="x", pady=5, padx=5)
 
     # Domain Name Label (Clickable)
-    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True))
+    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
@@ -331,7 +331,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 
     # Status Label
     status_color = "#2ECC71" if is_available else "#E74C3C"
-    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color)
+    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
     status_label.pack(side="left", padx=(0, 10))
 
     # Buy Now Button
