@@ -320,7 +320,8 @@ def open_print_window():
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
     # This function will now create a frame for each result line
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=5, padx=5)
+    result_frame.pack(fill="x", pady=2, padx=5)
+    output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 
     # Domain Name Label (Clickable)
     domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
