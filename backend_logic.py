@@ -278,11 +278,8 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                     if is_avail:
                         available_found_count += 1
                         # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
-                        if registrar_choice == "Namecheap API" and nc_affiliate_id:
-                            search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
-                            buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
-                        else:
-                            search_url, buy_url = "", ""
+                        search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
+                        buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
                         yield (domain_to_check, True, status_msg, search_url, buy_url)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
