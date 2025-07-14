@@ -48,17 +48,32 @@ class PrintWindow(ctk.CTkToplevel):
         self.text_area.configure(state="disabled")
 
     def print_content(self):
-        # This is a mock print function. In a real application, this would
-        # interface with a printer API (e.g., using win32api on Windows,
-        # or by generating a PDF and opening it for printing).
-        # For this project, we will simulate by saving to a text file.
+        from tkinter import filedialog
+        import os
+        import webbrowser
 
-        file_path = simpledialog.askstring("Save As", "Enter filename to save report:", parent=self, initialvalue="domain_report.txt")
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".txt",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
+            initialfile="domain_report.txt",
+            title="Save Report As"
+        )
+
         if file_path:
             try:
                 with open(file_path, "w", encoding="utf-8") as f:
                     f.write(self.text_area.get("1.0", "end-1c"))
-                messagebox.showinfo("Success", f"Report saved to {file_path}", parent=self)
+
+                # Ask the user if they want to open the file
+                if messagebox.askyesno("Success", f"Report saved to {file_path}\n\nDo you want to open it?", parent=self):
+                    # Try to open the file with the default application
+                    try:
+                        os.startfile(file_path) # For Windows
+                    except AttributeError:
+                        # For macOS and Linux
+                        webbrowser.open(f"file://{os.path.abspath(file_path)}")
+
             except Exception as e:
                 messagebox.showerror("Error", f"Could not save file: {e}", parent=self)
+
         self.destroy()

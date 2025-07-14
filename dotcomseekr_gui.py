@@ -326,6 +326,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
     domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
+        print(f"Search URL: {search_url}")
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
         Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
 
@@ -336,6 +337,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 
     # Buy Now Button
     if is_available and buy_url:
+        print(f"Buy URL: {buy_url}")
         buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
                                              command=lambda url=buy_url: webbrowser.open_new_tab(url),
                                              fg_color="#2ECC71", hover_color="#27AE60")
