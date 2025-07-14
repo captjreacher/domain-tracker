@@ -1,95 +1,12 @@
 {
-    "registrars": [
-        {
-            "name": "Namecheap",
-            "api_mock_url": "https://api.namecheap.mock"
-        },
-        {
-            "name": "Hostinger",
-            "api_mock_url": "https://api.hostinger.mock"
-        },
-        {
-            "name": "Spaceship",
-            "api_mock_url": "https://api.spaceship.mock"
-        },
-        {
-            "name": "Default Mock",
-            "api_mock_url": "https://api.example.com/check?domain="
-        },
-        {
-            "name": "Namecheap API",
-            "api_mock_url": "LIVE"
-        }
-    ],
-    "tlds_presets": [
-        "com,net,org,io",
-        "com,net,org,dev,app",
-        "co.uk,org.uk,uk"
-    ],
-    "num_domains_presets": [
-        {
-            "label": "10 (Max)",
-            "value": 10
-        },
-        {
-            "label": "50 (Max)",
-            "value": 50
-        },
-        {
-            "label": "100 (Max)",
-            "value": 100
-        },
-        {
-            "label": "Custom",
-            "value": -1
-        }
-    ],
-    "help_faqs": [
-            {
-              "question": "How do I start a domain search?",
-              "answer": "Enter your desired base keywords in the 'Keywords' field. Optionally, add prefixes, suffixes, and specific TLDs (like com, net, ai). Choose a 'Registrar' (use 'Default Mock' for practice or 'Namecheap API' for live results if configured). Adjust 'Max Results' if needed. Then click 'Start Checking'."
-            },
-            {
-              "question": "How do I use the Namecheap API for live domain checks?",
-              "answer": "1. Sign up for Namecheap API access on their website and get your API Key and API Username.\n2. Whitelist your computer's current public IP address in your Namecheap API settings.\n3. Open DotcomSeekr, click 'Settings', go to the 'API Credentials' tab.\n4. Enter your Namecheap API Username, API Key, and your whitelisted Client IP.\n5. Ensure 'Use Sandbox' is unchecked for live checks.\n6. Save settings. Then, select 'Namecheap API' from the Registrar dropdown on the main screen."
-            },
-            {
-              "question": "What is 'Client IP' in the Namecheap API settings?",
-              "answer": "The 'Client IP' is your computer's public IP address. Namecheap requires this IP to be whitelisted in your API settings for security. If your public IP changes, you must update it in your Namecheap account and in DotcomSeekr's settings."
-            },
-            {
-              "question": "What does the 'Invalid request IP' error from Namecheap mean?",
-              "answer": "This error means the 'Client IP' configured in DotcomSeekr (and sent to Namecheap) does not match the IP address Namecheap sees your request coming from, OR that IP is not whitelisted in your Namecheap API settings. To fix: \n1. Find your current public IP (e.g., search 'what is my IP' on Google).\n2. Ensure this IP is whitelisted in your Namecheap API dashboard.\n3. Update the 'Client IP' in DotcomSeekr's Settings to this whitelisted IP."
-            },
-            {
-              "question": "Why am I getting a 'Too many requests' error from Namecheap?",
-              "answer": "Namecheap limits how many API requests can be made in a certain period. DotcomSeekr has a small delay (currently 0.2 seconds) between checks to help prevent this. If you're checking a very large number of domain variations (many keywords, prefixes, suffixes, TLDs), you might still hit this limit. Try reducing the scope of your search or, if you're comfortable editing the code, you can slightly increase the delay in `backend_logic.py` (look for `time.sleep()`)."
-            },
-            {
-              "question": "What are Prefixes, Suffixes, and TLDs?",
-              "answer": "Prefixes are words added before your keyword (e.g., 'mykeyword'). Suffixes are words added after (e.g., 'keywordpro'). TLDs are domain extensions (e.g., .com, .org, .ai). You can enter multiple, comma-separated values for each."
-            },
-            {
-              "question": "How does the Joiner feature work?",
-              "answer": "The Joiner lets you specify a character (like '-' or '_') to insert between domain parts. You can choose to place it between Prefix-Keyword, Keyword-Suffix, or at both positions if all parts are present."
-            },
-            {
-              "question": "What does the '*' (asterisk/wildcard) do in Prefixes/Suffixes?",
-              "answer": "Using an asterisk (e.g., 'go*' or '*store') in the Prefix or Suffix fields will expand it into common variations. For example, 'go*' might try 'gomy', 'goapp', 'gox', etc., combined with your keyword. This helps discover more creative domain names."
-            },
-            {
-              "question": "What if I leave TLDs blank?",
-              "answer": "If the TLDs field is empty, the application will default to checking a standard set: com, net, org."
-            }
-          ]
-    "user_preferences": {
-        "default_tlds_preset": "com,net,org,io",
-        "default_num_domains_limit": 100,
-        "namecheap_api_username": "mikegrobinson",
-        "namecheap_api_key": "ebd76e3cfe5e412e99cda1f4f10a887d",
-        "namecheap_client_ip": "47.72.3.54",
-        "namecheap_use_sandbox": false,
-        "namecheap_affiliate_id": "your_affiliate_id"
+  "registrars": [
+    {
+      "name": "Default Mock",
+      "api_mock_url": "https://api.example.com/check?domain="
+    },
+    {
+      "name": "Namecheap API",
+      "api_mock_url": "LIVE"
     }
   ],
   "tlds_presets": [
@@ -110,7 +27,7 @@
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "\n9aa9865d72604f02a0aaf02c8e08edaf",
+    "namecheap_api_key": "9aa9865d72604f02a0aaf02c8e08edaf",
     "namecheap_api_username": "mikegrobinson",
     "namecheap_client_ip": "47.72.3.54",
     "namecheap_use_sandbox": false
