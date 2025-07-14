@@ -63,10 +63,10 @@ app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) ---
 try:
-    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
 except Exception as e:
     print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
-    powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
 # --- Global Panel State ---
@@ -257,35 +257,33 @@ collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, te
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
 right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
 right_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=(10,10))
-right_frame.grid_rowconfigure(0, weight=0)
-right_frame.grid_rowconfigure(1, weight=1)
+right_frame.grid_rowconfigure(0, weight=1)
+right_frame.grid_rowconfigure(1, weight=0)
 right_frame.grid_rowconfigure(2, weight=0)
 right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
 bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
-logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-logo_frame.grid(row=0, column=1, sticky="se") # Align to the bottom-right
+buttons_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+buttons_frame.grid(row=1, column=0, sticky="ew", pady=(5,0))
+logo_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+logo_frame.grid(row=2, column=0, sticky="s", pady=(5,0))
 logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 # Construct path to logo relative to the script's location for robustness
 script_dir = os.path.dirname(os.path.abspath(__file__))
-LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "dotcomseekr logo.ico"))
+LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
 try:
     print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
     logo_image_pil = Image.open(LOGO_FILE_PATH)
+
+    # Resize the logo to 150px width, maintaining aspect ratio
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
-
-    # Calculate new dimensions for 50% of the panel width
-    reduced_panel_width = int(TARGET_PANEL_WIDTH * 0.5)
-    reduced_logo_height = int(reduced_panel_width * aspect_ratio)
-
-    # Ensure minimum dimensions if calculations result in zero or very small values
-    reduced_panel_width = max(1, reduced_panel_width)
-    reduced_logo_height = max(1, reduced_logo_height)
+    new_width = 150
+    new_height = int(new_width * aspect_ratio)
 
     resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
-    resized_logo_pil = logo_image_pil.resize((reduced_panel_width, reduced_logo_height), resampling_filter)
-    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(reduced_panel_width, reduced_logo_height))
+    resized_logo_pil = logo_image_pil.resize((new_width, new_height), resampling_filter)
+    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(new_width, new_height))
     logo_label.configure(image=logo_ctk_image)
 except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
@@ -299,18 +297,12 @@ bottom_right_frame.grid_columnconfigure(0, weight=1)
 bottom_right_frame.grid_columnconfigure(1, weight=1)
 
 # --- Bottom Left Buttons ---
-buttons_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-buttons_frame.grid(row=0, column=0, sticky="w")
-
 settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
 print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Print", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
-
-print_unavailable_checkbox = customtkinter.CTkCheckBox(buttons_frame, text="Include unavailable", text_color="#FFFFFF", font=("Arial", 10))
-print_unavailable_checkbox.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
 logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
@@ -322,28 +314,30 @@ def open_print_window():
     if not PrintWindow:
         log_message("Error: PrintWindow class not available. Import might have failed.", "error_domain")
         return
-    print_window = PrintWindow(app, results_data)
+    print_window = PrintWindow(app, data_to_print=results_data)
     print_window.grab_set()
 
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
     # This function will now create a frame for each result line
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=2, padx=5)
+    result_frame.pack(fill="x", pady=5, padx=5)
 
     # Domain Name Label (Clickable)
-    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True))
+    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
+        print(f"Search URL: {search_url}")
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
         Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
 
     # Status Label
     status_color = "#2ECC71" if is_available else "#E74C3C"
-    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color)
+    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
     status_label.pack(side="left", padx=(0, 10))
 
     # Buy Now Button
     if is_available and buy_url:
+        print(f"Buy URL: {buy_url}")
         buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
                                              command=lambda url=buy_url: webbrowser.open_new_tab(url),
                                              fg_color="#2ECC71", hover_color="#27AE60")
