@@ -32,6 +32,6 @@
     "namecheap_client_ip": "47.72.3.54",
     "namecheap_use_sandbox": false,
     "namecheap_affiliate_id": "",
-    "demo_account": true
+    "demo_account": false
   }
 }
