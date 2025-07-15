@@ -72,6 +72,7 @@ widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 # --- Global Panel State ---
 is_left_panel_collapsed = False
 collapse_expand_button = None
+demo_label = None
 
 # Set window title
 app.title("DotcomSeekr")
@@ -227,6 +228,29 @@ def open_settings_window():
                 if entry_tlds:
                     entry_tlds.delete(0, "end")
                     entry_tlds.insert(0, default_tlds_preset_string)
+
+                global demo_label
+                is_demo_mode = user_prefs.get('demo_account', False)
+
+                if is_demo_mode and demo_label is None:
+                    # Create and pack the demo label if it should exist but doesn't
+                    demo_label = customtkinter.CTkLabel(
+                        master=left_frame,
+                        text="DEMO MODE",
+                        font=customtkinter.CTkFont(size=14, weight="bold"),
+                        text_color="#FFA500",
+                        fg_color="#333333",
+                        corner_radius=5
+                    )
+                    demo_label.pack(pady=(10, 0), padx=10, fill='x')
+                    Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
+                    combobox_registrar.set("Default Mock")
+                elif not is_demo_mode and demo_label is not None:
+                    # Destroy the demo label if it exists but shouldn't
+                    demo_label.destroy()
+                    demo_label = None
+                    combobox_registrar.set("Namecheap API")
+
 
                 log_message("Configuration updated and applied to the GUI.", "log_default")
             else:
@@ -571,6 +595,20 @@ combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=[
 combobox_registrar.set("Namecheap API")
 combobox_registrar.configure(state="disabled")
 combobox_registrar.pack(side="left", expand=True, fill="x")
+
+# --- Demo Mode Notice ---
+if config_data.get('user_preferences', {}).get('demo_account', False):
+    demo_label = customtkinter.CTkLabel(
+        master=left_frame,
+        text="DEMO MODE",
+        font=customtkinter.CTkFont(size=14, weight="bold"),
+        text_color="#FFA500",
+        fg_color="#333333",
+        corner_radius=5
+    )
+    demo_label.pack(pady=(10, 0), padx=10, fill='x')
+    Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
+    combobox_registrar.set("Default Mock")
 
 # Email notification section removed as per previous instructions (if it was, ensure it's gone)
 # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.

@@ -202,6 +202,12 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     variations_checked_count = 0
 
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
+    is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
+
+    if is_demo_mode:
+        can_use_live_check = False
+        registrar_choice = "Default Mock"
+        print("DEBUG: Demo mode is active. Forcing use of mock domain checker.")
 
     for current_base_keyword_variant in keywords_to_process:
         if "*" in current_base_keyword_variant:
