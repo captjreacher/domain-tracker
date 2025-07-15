@@ -572,6 +572,20 @@ combobox_registrar.set("Namecheap API")
 combobox_registrar.configure(state="disabled")
 combobox_registrar.pack(side="left", expand=True, fill="x")
 
+# --- Demo Mode Notice ---
+if config_data.get('user_preferences', {}).get('demo_account', False):
+    demo_label = customtkinter.CTkLabel(
+        master=left_frame,
+        text="DEMO MODE",
+        font=customtkinter.CTkFont(size=14, weight="bold"),
+        text_color="#FFA500",
+        fg_color="#333333",
+        corner_radius=5
+    )
+    demo_label.pack(pady=(10, 0), padx=10, fill='x')
+    Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
+    combobox_registrar.set("Default Mock")
+
 # Email notification section removed as per previous instructions (if it was, ensure it's gone)
 # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
 

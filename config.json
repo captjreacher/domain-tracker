@@ -31,6 +31,7 @@
     "namecheap_api_username": "mikegrobinson",
     "namecheap_client_ip": "47.72.3.54",
     "namecheap_use_sandbox": false,
-    "namecheap_affiliate_id": ""
+    "namecheap_affiliate_id": "",
+    "demo_account": true
   }
 }

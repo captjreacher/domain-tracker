@@ -20,7 +20,8 @@ class TestBackendLogic(unittest.TestCase):
 
         expected_domains = ["preexamplesuf.com", "preexamplesuf.net"]
         generated_domains = []
-        for item in check_domain(prefixes, base, suffixes, extensions):
+        mock_config = {'user_preferences': {'demo_account': False}}
+        for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
             # Only collect actual domain results, not summary
             if item[0] != "keyword_group_summary":
                 domain, available, status, search_url, buy_url = item
@@ -34,16 +35,17 @@ class TestBackendLogic(unittest.TestCase):
         base = "test"
         extensions = "org"
         expected_domains = ["test.org"]
-        generated_domains = [item[0] for item in check_domain("", base, "", extensions) if item[0] != "keyword_group_summary"]
+        mock_config = {'user_preferences': {'demo_account': False}}
+        generated_domains = [item[0] for item in check_domain("", base, "", extensions, config=mock_config) if item[0] != "keyword_group_summary"]
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
 
         # Test case 2: Empty extensions (should use defaults: com, net, org)
         expected_domains_default_ext = ["test.com", "test.net", "test.org"]
-        generated_domains_default_ext = [item[0] for item in check_domain("", base, "", "") if item[0] != "keyword_group_summary"]
+        generated_domains_default_ext = [item[0] for item in check_domain("", base, "", "", config=mock_config) if item[0] != "keyword_group_summary"]
         self.assertListEqual(sorted(generated_domains_default_ext), sorted(expected_domains_default_ext))
 
         # Test case 3: All empty (except base)
-        generated_domains_all_empty_but_base = [item[0] for item in check_domain("", base, "", "") if item[0] != "keyword_group_summary"]
+        generated_domains_all_empty_but_base = [item[0] for item in check_domain("", base, "", "", config=mock_config) if item[0] != "keyword_group_summary"]
         self.assertListEqual(sorted(generated_domains_all_empty_but_base), sorted(expected_domains_default_ext))
 
 
@@ -68,7 +70,8 @@ class TestBackendLogic(unittest.TestCase):
         domain_results = [] # Store only domain tuples
         all_yielded_items = [] # Store all items for debugging or other checks if needed
         available_count = 0
-        for item in check_domain(prefixes, base, suffixes, extensions, max_available_to_find=max_to_find):
+        mock_config = {'user_preferences': {'demo_account': False}}
+        for item in check_domain(prefixes, base, suffixes, extensions, max_available_to_find=max_to_find, config=mock_config):
             all_yielded_items.append(item)
             if item[0] != "keyword_group_summary" and item[0] != "system_limit" and item[0] != "stopped":
                 # Assuming domain results are (domain_name, available_bool, status_msg)
@@ -107,7 +110,8 @@ class TestBackendLogic(unittest.TestCase):
 
         results = []
         limit_message_received = False
-        for item in check_domain(prefixes, base, suffixes, extensions):
+        mock_config = {'user_preferences': {'demo_account': False}}
+        for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
             results.append(item)
             if item[0] == "system_limit":
                 limit_message_received = True
@@ -136,7 +140,8 @@ class TestBackendLogic(unittest.TestCase):
 
         results = []
         stopped_message_received = False
-        for item in check_domain(prefixes, base, suffixes, extensions, stop_event=stop_event):
+        mock_config = {'user_preferences': {'demo_account': False}}
+        for item in check_domain(prefixes, base, suffixes, extensions, stop_event=stop_event, config=mock_config):
             results.append(item)
             if item[0] == "stopped":
                 stopped_message_received = True
@@ -164,11 +169,13 @@ class TestBackendLogic(unittest.TestCase):
         backend_logic.is_domain_available = mock_is_domain_available_true
         backend_logic.simple_mock_domain_check = lambda domain_name: (True, "Available")
 
+        mock_config = {'user_preferences': {'demo_account': False}}
         results = list(check_domain(
             prefixes, base, suffixes, extensions,
             registrar_choice="Namecheap API",
             nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
-            nc_affiliate_id=affiliate_id
+            nc_affiliate_id=affiliate_id,
+            config=mock_config
         ))
 
         # Restore original function
