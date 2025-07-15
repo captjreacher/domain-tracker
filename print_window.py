@@ -1,66 +1,79 @@
-import customtkinter
+import customtkinter as ctk
+from tkinter import simpledialog, messagebox
 import datetime
 
-class PrintWindow(customtkinter.CTkToplevel):
-    def __init__(self, master, results_data):
+class PrintWindow(ctk.CTkToplevel):
+    def __init__(self, master, data_to_print):
         super().__init__(master)
-        self.title("Print Report")
-        self.geometry("400x300")
+        self.title("Print Preview")
+        self.geometry("600x700")
+        self.data = data_to_print
         self.transient(master)
         self.grab_set()
 
-        self.results_data = results_data
+        self.header_frame = ctk.CTkFrame(self)
+        self.header_frame.pack(fill="x", padx=10, pady=5)
 
-        self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
+        self.title_label = ctk.CTkLabel(self.header_frame, text="Print Results", font=ctk.CTkFont(size=16, weight="bold"))
+        self.title_label.pack(side="left")
 
-        self.title_label = customtkinter.CTkLabel(self, text="Print Report Options", font=customtkinter.CTkFont(size=16, weight="bold"))
-        self.title_label.grid(row=0, column=0, padx=20, pady=(20, 10))
+        self.print_button_header = ctk.CTkButton(self.header_frame, text="Download Now", command=self.print_content)
+        self.print_button_header.pack(side="right")
 
-        self.checkbox_frame = customtkinter.CTkFrame(self, fg_color="transparent")
-        self.checkbox_frame.grid(row=1, column=0, padx=20, pady=10, sticky="nsew")
+        self.text_area = ctk.CTkTextbox(self, wrap="word", font=("Courier", 10))
+        self.text_area.pack(expand=True, fill="both", padx=10, pady=10)
 
-        self.print_unavailable_var = customtkinter.IntVar(value=0)
-        self.print_unavailable_checkbox = customtkinter.CTkCheckBox(self.checkbox_frame, text="Include unavailable domains", variable=self.print_unavailable_var)
-        self.print_unavailable_checkbox.pack(pady=5)
+        self.format_and_display_data()
 
-        self.print_button = customtkinter.CTkButton(self, text="Generate and Print", command=self.generate_and_print_report)
-        self.print_button.grid(row=2, column=0, padx=20, pady=(10, 20))
+    def format_and_display_data(self):
+        report_title = "Domain Search Results"
+        report_date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    def generate_and_print_report(self):
-        include_unavailable = self.print_unavailable_var.get() == 1
-        report_content = self.generate_report_content(include_unavailable)
+        # Header
+        content = f"{report_title}\n"
+        content += f"Report generated on: {report_date}\n"
+        content += "=" * 60 + "\n\n"
 
-        # In a real application, you would send this to a printer.
-        # For this example, we'll print to the console and save to a file.
-        print(report_content)
+        # Column headers
+        content += f"{'Domain':<40}{'Status':<20}\n"
+        content += "-" * 60 + "\n"
 
-        try:
-            with open("domain_report.txt", "w") as f:
-                f.write(report_content)
-            print("\nReport saved to domain_report.txt")
-        except Exception as e:
-            print(f"Error saving report: {e}")
+        # Data
+        for item in self.data:
+            domain, is_available, status, _, _ = item
+            availability = "Available" if is_available else "Taken"
+            content += f"{domain:<40}{availability:<20}\n"
+
+        self.text_area.insert("1.0", content)
+        self.text_area.configure(state="disabled")
+
+    def print_content(self):
+        from tkinter import filedialog
+        import os
+        import webbrowser
+
+        file_path = filedialog.asksaveasfilename(
+            defaultextension=".txt",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")],
+            initialfile="domain_report.txt",
+            title="Save Report As"
+        )
+
+        if file_path:
+            try:
+                with open(file_path, "w", encoding="utf-8") as f:
+                    f.write(self.text_area.get("1.0", "end-1c"))
+
+                # Ask the user if they want to open the file
+                if messagebox.askyesno("Success", f"Report saved to {file_path}\n\nDo you want to open it?", parent=self):
+                    # Try to open the file with the default application
+                    try:
+                        os.startfile(file_path) # For Windows
+                    except AttributeError:
+                        # For macOS and Linux
+                        webbrowser.open(f"file://{os.path.abspath(file_path)}")
+
+            except Exception as e:
+                messagebox.showerror("Error", f"Could not save file: {e}", parent=self)
 
         self.destroy()
-
-    def generate_report_content(self, include_unavailable):
-        # Header
-        title = "Domain Availability Report"
-        date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        report_header = f"{title}\nGenerated on: {date}\n\n"
-
-        # Body
-        report_body = ""
-        for result in self.results_data:
-            domain, available, status, search_url, buy_url = result
-            if available:
-                report_body += f"Domain: {domain}\n"
-                report_body += f"  Status: {status}\n"
-                report_body += f"  Search Link: {search_url}\n"
-                report_body += f"  Buy Now Link: {buy_url}\n\n"
-            elif include_unavailable:
-                report_body += f"Domain: {domain}\n"
-                report_body += f"  Status: {status}\n\n"
-
-        return report_header + report_body

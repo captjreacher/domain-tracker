@@ -147,5 +147,50 @@ class TestBackendLogic(unittest.TestCase):
         # We expect it to stop very quickly, likely after the first check or even before.
         self.assertTrue(len(results) <= 2, f"Should stop quickly, but got {len(results)} results.")
 
+    def test_affiliate_url_generation(self):
+        """Test that affiliate URLs are generated correctly."""
+        prefixes = ""
+        base = "affiliate"
+        suffixes = ""
+        extensions = "com"
+        affiliate_id = "test-affiliate"
+
+        # Mock is_domain_available to always return True (available)
+        original_is_domain_available = is_domain_available
+        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
+            return (True, "Available")
+
+        backend_logic = __import__('backend_logic')
+        backend_logic.is_domain_available = mock_is_domain_available_true
+        backend_logic.simple_mock_domain_check = lambda domain_name: (True, "Available")
+
+        results = list(check_domain(
+            prefixes, base, suffixes, extensions,
+            registrar_choice="Namecheap API",
+            nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
+            nc_affiliate_id=affiliate_id
+        ))
+
+        # Restore original function
+        backend_logic.is_domain_available = original_is_domain_available
+
+        # Find the domain result
+        domain_result = None
+        for item in results:
+            if item[0] == "affiliate.com":
+                domain_result = item
+                break
+
+        self.assertIsNotNone(domain_result, "Domain result not found in generator output.")
+
+        domain, available, status, search_url, buy_url = domain_result
+
+        self.assertTrue(available)
+        self.assertIn(affiliate_id, search_url)
+        self.assertIn("affiliate.com", search_url)
+        self.assertIn(affiliate_id, buy_url)
+        self.assertIn("affiliate.com", buy_url)
+        self.assertIn("action=addtocart", buy_url)
+
 if __name__ == '__main__':
     unittest.main()

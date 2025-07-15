@@ -8,12 +8,13 @@ A desktop application to check domain name availability with various TLDs and su
 *   Customizable TLDs and suffixes input
 *   Limit on the maximum number of available domains to find per keyword
 *   Domain registrar API selection, with support for live checks via Namecheap API (requires user configuration) or mock checks.
-*   Optional email notifications for search results (requires user's email password)
 *   Configuration persistence via `config.json` for settings like TLD presets, registrar list, and user preferences.
 *   Help/FAQ window.
+*   Downloadable reports of search results.
 *   Settings panel for TLD presets, result limit presets, default preferences, and Namecheap API credentials.
 *   "Smart" keyword variations (vowel swaps, common appends, basic wildcard '*' support).
 *   Joiner character option for domain name parts.
+*   Affiliate links for Namecheap to support the developer.
 
 ## Prerequisites
 
