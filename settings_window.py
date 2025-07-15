@@ -109,6 +109,14 @@ class SettingsWindow(customtkinter.CTkToplevel):
         # Per-field diagnostic prints removed as per subtask instruction to omit them for this pass.
         print("DEBUG: SettingsWindow: Namecheap API section created")
 
+        # --- Demo Account Toggle ---
+        demo_account_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
+        demo_account_frame.pack(pady=10, padx=0, fill="x", expand=True)
+        customtkinter.CTkLabel(demo_account_frame, text="Demo Account", font=customtkinter.CTkFont(weight="bold")).pack(anchor="w", padx=5)
+        self.demo_account_var = customtkinter.IntVar(master=self, value=1 if self.config_data.get('user_preferences', {}).get('demo_account', False) else 0)
+        self.demo_account_checkbox = customtkinter.CTkCheckBox(demo_account_frame, text="Enable Demo Account (uses mock data)", variable=self.demo_account_var)
+        self.demo_account_checkbox.pack(side="left", padx=5, pady=5)
+
         action_buttons_frame = customtkinter.CTkFrame(self)
         action_buttons_frame.pack(side="bottom", fill="x", padx=10, pady=(5,10))
         self.save_button = customtkinter.CTkButton(action_buttons_frame, text="Save Settings", command=self.save_settings)
@@ -133,12 +141,15 @@ class SettingsWindow(customtkinter.CTkToplevel):
             self.unsaved_changes = True; return
         if bool(self.nc_use_sandbox_var.get()) != self.initial_user_prefs.get('namecheap_use_sandbox', True):
             self.unsaved_changes = True; return
+        if bool(self.demo_account_var.get()) != self.initial_user_prefs.get('demo_account', False):
+            self.unsaved_changes = True; return
 
     def save_settings(self):
         self.config_data['user_preferences']['namecheap_api_username'] = self.nc_api_user_entry.get()
         self.config_data['user_preferences']['namecheap_api_key'] = self.nc_api_key_entry.get()
         self.config_data['user_preferences']['namecheap_client_ip'] = self.nc_client_ip_entry.get()
         self.config_data['user_preferences']['namecheap_use_sandbox'] = bool(self.nc_use_sandbox_var.get())
+        self.config_data['user_preferences']['demo_account'] = bool(self.demo_account_var.get())
 
         feedback_label = None
         try:
