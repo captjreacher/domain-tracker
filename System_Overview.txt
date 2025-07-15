@@ -13,7 +13,7 @@ The core objectives of the DotcomSeekr application are:
     - To systematically generate potential domain name combinations based on these parameters, including wildcard expansion for prefixes and suffixes.
     - To check the availability of these generated domain names, utilizing either a mock backend for simulation or live registrar APIs like Namecheap, based on user configuration.
     - To present the availability results in a clear, organized, and filterable manner within a graphical user interface, with distinct color-coding.
-    - To provide basic tools for users to manage the generated results.
+    - To provide basic tools for users to manage and download the generated results.
     - To offer a degree of customization through a configuration file and a settings panel for elements like default TLDs, result limits, and Namecheap API credentials.
 
 3. Main Components & Technologies
