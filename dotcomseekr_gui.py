@@ -325,7 +325,7 @@ settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", comman
 settings_button.pack(side="left", pady=(10,5), padx=5)
 help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
 help_faq_button.pack(side="left", pady=(10,5), padx=5)
-print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#007bff", text_color="#FFFFFF", hover_color="#0056b3", font=("Arial", 12, "bold"), command=lambda: open_print_window())
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000", font=("Arial", 12, "bold"), command=lambda: open_print_window())
 print_button_bottom.pack(side="left", pady=(10,5), padx=5)
 
 # --- Bottom Right Logo ---
@@ -344,7 +344,7 @@ def open_print_window():
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
     # This function will now create a frame for each result line
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=2, padx=5)
+    result_frame.pack(fill="x", pady=0, padx=5)
     output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 
     # Domain Name Label (Clickable)
