@@ -33,7 +33,7 @@ def simple_mock_domain_check(domain_name):
     return (True, "Available (Mock)")
 
 # --- Live Namecheap API Check ---
-def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
+def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox, include_expired=False):
     """
     Checks domain availability using Namecheap API.
     Returns a tuple (available, status_message).
@@ -50,11 +50,13 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
         "ApiUser": nc_api_user, "ApiKey": nc_api_key, "UserName": nc_api_user,
         "Command": "namecheap.domains.check", "ClientIp": nc_client_ip, "DomainList": domain_name
     }
+    if include_expired:
+        params['IncludeExpired'] = 'true'
 
     try:
         response = requests.get(api_endpoint, params=params, timeout=20)
         response.raise_for_status()
-
+        print("Namecheap API Response:", response.text)
         root = ET.fromstring(response.content)
         ns = {'namecheap': 'http://api.namecheap.com/xml.response'}
         errors_element = root.find("namecheap:Errors", ns)
@@ -98,10 +100,16 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
         # Debug lines removed.
         # The fix is to use .get("Available") instead of .get("IsAvailable")
         is_avail_str = domain_check_result.get("Available")
+        is_expired_str = domain_check_result.get("IsExpired", "false") # Default to "false" if not present
 
-        if is_avail_str == "true": return (True, "Available (Live Check)")
-        elif is_avail_str == "false": return (False, "Taken (Live Check)")
-        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}. XML Attribute was: '{domain_check_result.get('Available')}'")
+        if is_avail_str == "true":
+            return (True, "Available (Live Check)")
+        elif include_expired and is_expired_str == "true":
+            return (True, "Expired (Live Check)")
+        elif is_avail_str == "false":
+            return (False, "Taken (Live Check)")
+        else:
+            return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}. XML Attribute was: '{domain_check_result.get('Available')}'")
 
     except requests.exceptions.Timeout: return (False, "Error: Namecheap API request timed out.")
     except requests.exceptions.HTTPError as http_err: return (False, f"Error: HTTP error {http_err.response.status_code} from Namecheap API - {http_err.response.text[:100]}...")
@@ -132,7 +140,8 @@ def generate_smart_keyword_variations(base_keyword):
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id=""):
+                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
+                 include_expired=False):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -269,7 +278,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
 
                     if can_use_live_check:
                         time.sleep(0.2) # Further reduced delay for rate limiting
-                        is_avail, status_msg = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
+                        is_avail, status_msg = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox, include_expired)
                     else:
                         if registrar_choice == "Namecheap API": # Credentials were missing
                             status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
@@ -286,7 +295,10 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
                         search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
                         buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
-                        yield (domain_to_check, True, status_msg, search_url, buy_url)
+                        if "Expired" in status_msg:
+                            yield (domain_to_check, True, "Expired", search_url, buy_url)
+                        else:
+                            yield (domain_to_check, True, status_msg, search_url, buy_url)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
                     else:

@@ -54,7 +54,7 @@ class TestBackendLogic(unittest.TestCase):
         original_is_domain_available = is_domain_available # Save original
 
         # Mock is_domain_available to always return True (available)
-        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
+        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox, include_expired=False):
             return (True, "Available")
 
         backend_logic = __import__('backend_logic') # Import module to allow patching
@@ -162,7 +162,7 @@ class TestBackendLogic(unittest.TestCase):
 
         # Mock is_domain_available to always return True (available)
         original_is_domain_available = is_domain_available
-        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
+        def mock_is_domain_available_true(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox, include_expired=False):
             return (True, "Available")
 
         backend_logic = __import__('backend_logic')
@@ -198,6 +198,47 @@ class TestBackendLogic(unittest.TestCase):
         self.assertIn(affiliate_id, buy_url)
         self.assertIn("affiliate.com", buy_url)
         self.assertIn("action=addtocart", buy_url)
+
+    def test_include_expired_domains(self):
+        """Test that expired domains are included when the flag is set."""
+        original_is_domain_available = is_domain_available
+
+        def mock_is_domain_available_expired(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox, include_expired=False):
+            if domain_name == "expired.com":
+                return (True, "Expired (Live Check)") if include_expired else (False, "Taken (Live Check)")
+            return (False, "Taken (Live Check)")
+
+        backend_logic = __import__('backend_logic')
+        backend_logic.is_domain_available = mock_is_domain_available_expired
+
+        mock_config = {'user_preferences': {'demo_account': False}}
+
+        # Case 1: include_expired=True
+        results_with_expired = list(check_domain(
+            "", "expired", "", "com",
+            registrar_choice="Namecheap API",
+            nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
+            include_expired=True,
+            config=mock_config
+        ))
+
+        expired_domain_found = any(item[0] == "expired.com" and item[1] for item in results_with_expired)
+        self.assertTrue(expired_domain_found, "Expired domain was not found when include_expired=True")
+
+        # Case 2: include_expired=False
+        results_without_expired = list(check_domain(
+            "", "expired", "", "com",
+            registrar_choice="Namecheap API",
+            nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
+            include_expired=False,
+            config=mock_config
+        ))
+
+        expired_domain_found = any(item[0] == "expired.com" and item[1] for item in results_without_expired)
+        self.assertFalse(expired_domain_found, "Expired domain was found when include_expired=False")
+
+        # Restore original function
+        backend_logic.is_domain_available = original_is_domain_available
 
 if __name__ == '__main__':
     unittest.main()

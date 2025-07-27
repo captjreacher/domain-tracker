@@ -356,7 +356,13 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
         Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
 
     # Status Label
-    status_color = "#2ECC71" if is_available else "#E74C3C"
+    if is_available:
+        if "Expired" in status_msg:
+            status_color = "#FFA500"  # Orange for expired
+        else:
+            status_color = "#2ECC71"  # Green for available
+    else:
+        status_color = "#E74C3C"  # Red for taken
     status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
     status_label.pack(side="left", padx=(0, 10))
 
@@ -375,7 +381,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               nc_affiliate_id, results_queue, stop_event):
+                               nc_affiliate_id, include_expired, results_queue, stop_event):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -405,7 +411,7 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
                 nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
-                nc_affiliate_id=nc_affiliate_id):
+                nc_affiliate_id=nc_affiliate_id, include_expired=include_expired):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
                     _, _, stats_dict = item_from_backend
@@ -488,12 +494,13 @@ def start_domain_checks_command():
     button_stop.configure(state="normal", text="Stop Checking")
     app.stop_event = threading.Event()
     results_q = queue.Queue()
+    include_expired = include_expired_switch_var.get() == 1
     thread = threading.Thread(
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
               registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
-              results_q, app.stop_event),
+              include_expired, results_q, app.stop_event),
         daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
@@ -633,6 +640,20 @@ filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show
 filter_available_switch.configure(fg_color="#E74C3C")
 filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
 Tooltip(filter_available_switch, "Toggle to show only available domains in the results list.", app)
+
+include_expired_switch_var = customtkinter.IntVar(value=0)
+include_expired_switch = customtkinter.CTkSwitch(
+    master=left_frame,
+    text="Include Expired Domains",
+    font=customtkinter.CTkFont(weight="bold"),
+    text_color="#FFFFFF",
+    variable=include_expired_switch_var,
+    onvalue=1,
+    offvalue=0,
+    progress_color="#FFA500",  # Orange for expired
+)
+include_expired_switch.pack(pady=(10, 10), padx=10, anchor='w')
+Tooltip(include_expired_switch, "Include expired domains in the search results.", app)
 
 button_container_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
 button_container_frame.pack(pady=10, padx=10, fill='x')
