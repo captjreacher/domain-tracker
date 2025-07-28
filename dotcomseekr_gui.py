@@ -344,7 +344,7 @@ def open_print_window():
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
     # This function will now create a frame for each result line
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=0, padx=5)
+    result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
     output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 
     # Domain Name Label (Clickable)
@@ -375,7 +375,8 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               nc_affiliate_id, results_queue, stop_event):
+                               nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
+                               min_price, max_price, expired, pending_delete):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -405,7 +406,8 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
                 nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
-                nc_affiliate_id=nc_affiliate_id):
+                nc_affiliate_id=nc_affiliate_id, exclude_numbers=exclude_numbers, max_chars=max_chars,
+                min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
                     _, _, stats_dict = item_from_backend
@@ -481,6 +483,14 @@ def start_domain_checks_command():
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
     nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
 
+    exclude_numbers = app.exclude_numbers_var.get() == 1
+    max_chars_str = entry_max_chars.get().strip()
+    max_chars = int(max_chars_str) if max_chars_str.isdigit() else 0
+    min_price = app.min_price_var.get()
+    max_price = app.max_price_var.get()
+    expired = app.expired_var.get() == 1
+    pending_delete = app.pending_delete_var.get() == 1
+
 
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
@@ -493,7 +503,7 @@ def start_domain_checks_command():
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
               registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
-              results_q, app.stop_event),
+              results_q, app.stop_event, exclude_numbers, max_chars, min_price, max_price, expired, pending_delete),
         daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
@@ -596,6 +606,35 @@ combobox_registrar.set("Namecheap API")
 combobox_registrar.configure(state="disabled")
 combobox_registrar.pack(side="left", expand=True, fill="x")
 
+max_chars_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+max_chars_frame.pack(pady=(2, 20), padx=10, fill='x')
+label_max_chars = customtkinter.CTkLabel( master=max_chars_frame, text="Max Chars:", text_color="#FFFFFF", width=80)
+label_max_chars.pack(side="left", padx=(0,5))
+entry_max_chars = customtkinter.CTkEntry( master=max_chars_frame, placeholder_text="e.g., 10 (optional)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_max_chars.pack(side="left", expand=True, fill="x")
+Tooltip(entry_max_chars, "Set a maximum character limit for the domain name (excluding the TLD).", app)
+
+# --- Price Slider ---
+price_slider_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+price_slider_frame.pack(pady=(2, 20), padx=10, fill='x')
+label_price_slider = customtkinter.CTkLabel( master=price_slider_frame, text="Price Range:", text_color="#FFFFFF", width=80)
+label_price_slider.pack(side="left", padx=(0,5))
+
+app.min_price_var = customtkinter.IntVar(value=0)
+app.max_price_var = customtkinter.IntVar(value=100)
+
+def update_price_label(value):
+    label_price_value.configure(text=f"${app.min_price_var.get()} - ${app.max_price_var.get()}")
+
+slider_min_price = customtkinter.CTkSlider(master=price_slider_frame, from_=0, to=100, variable=app.min_price_var, command=update_price_label)
+slider_min_price.pack(side="left", expand=True, fill="x", padx=5)
+slider_max_price = customtkinter.CTkSlider(master=price_slider_frame, from_=0, to=100, variable=app.max_price_var, command=update_price_label)
+slider_max_price.pack(side="left", expand=True, fill="x", padx=5)
+
+label_price_value = customtkinter.CTkLabel(master=price_slider_frame, text="$0 - $100", text_color="#FFFFFF", width=80)
+label_price_value.pack(side="left", padx=(5,0))
+
+
 # --- Demo Mode Notice ---
 if config_data.get('user_preferences', {}).get('demo_account', False):
     demo_label = customtkinter.CTkLabel(
@@ -633,6 +672,30 @@ filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show
 filter_available_switch.configure(fg_color="#E74C3C")
 filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
 Tooltip(filter_available_switch, "Toggle to show only available domains in the results list.", app)
+
+# --- Domain Status Checkboxes ---
+domain_status_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
+domain_status_frame.pack(pady=0, padx=10, fill='x', anchor='w')
+
+app.expired_var = customtkinter.IntVar(value=0)
+app.pending_delete_var = customtkinter.IntVar(value=0)
+
+checkbox_expired = customtkinter.CTkCheckBox(master=domain_status_frame, text="Expired",
+                                             variable=app.expired_var, text_color="#FFFFFF")
+checkbox_expired.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_expired, "Include expired domains in the search.", app)
+
+checkbox_pending_delete = customtkinter.CTkCheckBox(master=domain_status_frame, text="Pending Delete",
+                                                    variable=app.pending_delete_var, text_color="#FFFFFF")
+checkbox_pending_delete.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_pending_delete, "Include domains pending deletion in the search.", app)
+
+app.exclude_numbers_var = customtkinter.IntVar(value=0)
+checkbox_exclude_numbers = customtkinter.CTkCheckBox(master=domain_status_frame, text="Exclude Numbers",
+                                                       variable=app.exclude_numbers_var, text_color="#FFFFFF")
+checkbox_exclude_numbers.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_exclude_numbers, "Exclude numbers from the search string.", app)
+
 
 button_container_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
 button_container_frame.pack(pady=10, padx=10, fill='x')
