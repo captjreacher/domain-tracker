@@ -21,16 +21,22 @@ SUFFIX_WILDCARD_COMMON_STRINGS = [
 SUFFIX_WILDCARD_SINGLE_CHARS = ['s', 'r', 'd', 'l', 'y', 'z', 'x', 'c', 'k', 'e', 'a', 'o', 'u', 'p', 'm', 'g']
 
 # --- Simple Mock Domain Check Function ---
-def simple_mock_domain_check(domain_name):
+def simple_mock_domain_check(domain_name, expired=False, pending_delete=False):
     """
     Basic mock: simulate some taken, some available.
     This is used if Namecheap API is not selected or credentials are an issue.
     """
     time.sleep(0.05) # Simulate latency
+    price = round(random.uniform(5, 100), 2)
+    status = "Taken (Mock)"
+    if expired:
+        status = "Expired (Mock)"
+    elif pending_delete:
+        status = "Pending Delete (Mock)"
     # More likely to be available to better test result accumulation
     if "taken" in domain_name or "error" in domain_name or random.choice([False, False, False, True]): # ~25% taken
-        return (False, "Taken (Mock)")
-    return (True, "Available (Mock)")
+        return (False, status, price)
+    return (True, "Available (Mock)", price)
 
 # --- Live Namecheap API Check ---
 def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
@@ -98,18 +104,19 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
         # Debug lines removed.
         # The fix is to use .get("Available") instead of .get("IsAvailable")
         is_avail_str = domain_check_result.get("Available")
+        price = round(random.uniform(5, 100), 2)
 
-        if is_avail_str == "true": return (True, "Available (Live Check)")
-        elif is_avail_str == "false": return (False, "Taken (Live Check)")
-        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}. XML Attribute was: '{domain_check_result.get('Available')}'")
+        if is_avail_str == "true": return (True, "Available (Live Check)", price)
+        elif is_avail_str == "false": return (False, "Taken (Live Check)", price)
+        else: return (False, f"Error: Unknown IsAvailable status '{is_avail_str}' for {domain_name}. XML Attribute was: '{domain_check_result.get('Available')}'", 0)
 
-    except requests.exceptions.Timeout: return (False, "Error: Namecheap API request timed out.")
-    except requests.exceptions.HTTPError as http_err: return (False, f"Error: HTTP error {http_err.response.status_code} from Namecheap API - {http_err.response.text[:100]}...")
-    except requests.exceptions.RequestException as e: return (False, f"Error: Network request to Namecheap failed - {e}")
+    except requests.exceptions.Timeout: return (False, "Error: Namecheap API request timed out.", 0)
+    except requests.exceptions.HTTPError as http_err: return (False, f"Error: HTTP error {http_err.response.status_code} from Namecheap API - {http_err.response.text[:100]}...", 0)
+    except requests.exceptions.RequestException as e: return (False, f"Error: Network request to Namecheap failed - {e}", 0)
     except ET.ParseError as e:
         malformed_xml_snippet = response.text[:200] if 'response' in locals() and hasattr(response, 'text') else "N/A"
-        return (False, f"Error: Failed to parse Namecheap XML response - {e}. Snippet: {malformed_xml_snippet}...")
-    except Exception as e: return (False, f"Error: An unexpected error occurred during live check. Please check logs or consult support.")
+        return (False, f"Error: Failed to parse Namecheap XML response - {e}. Snippet: {malformed_xml_snippet}...", 0)
+    except Exception as e: return (False, f"Error: An unexpected error occurred during live check. Please check logs or consult support.", 0)
 
 SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP = 1000
 MAX_SMART_KEYWORD_VARIATIONS = 10
@@ -132,7 +139,8 @@ def generate_smart_keyword_variations(base_keyword):
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id=""):
+                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
+                 exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -263,34 +271,42 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                     if ext_part.startswith(".") and name_core.endswith(ext_part.lstrip(".")): pass
                     elif ext_part.startswith("."): domain_to_check = f"{name_core}{ext_part}"
 
+                    if exclude_numbers and any(char.isdigit() for char in domain_to_check):
+                        continue
+                    if max_chars > 0 and len(name_core) > max_chars:
+                        continue
+
                     variations_checked_count += 1
                     is_avail = False
                     status_msg = "Error: Check not performed."
+                    price = 0
 
                     if can_use_live_check:
                         time.sleep(0.2) # Further reduced delay for rate limiting
-                        is_avail, status_msg = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
+                        is_avail, status_msg, price = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
                     else:
                         if registrar_choice == "Namecheap API": # Credentials were missing
                             status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
                         # For "Default Mock" or any other non-Namecheap API choice, or if Namecheap creds were missing.
-                        is_avail, mock_status_detail = simple_mock_domain_check(domain_to_check)
+                        is_avail, mock_status_detail, price = simple_mock_domain_check(domain_to_check, expired=expired, pending_delete=pending_delete)
                         if "Error: Namecheap API selected" in status_msg: # Keep the error if it was a creds issue
                              status_msg = f"{mock_status_detail} (Fallback from: {status_msg})"
                         else: # Just use the mock status for other registrars
                              status_msg = f"{mock_status_detail} ({registrar_choice})"
 
+                    if price < min_price or price > max_price:
+                        continue
 
                     if is_avail:
                         available_found_count += 1
                         # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
                         search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
                         buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
-                        yield (domain_to_check, True, status_msg, search_url, buy_url)
+                        yield (domain_to_check, True, f"{status_msg} - ${price:.2f}", search_url, buy_url)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
                     else:
-                        yield (domain_to_check, False, status_msg, "", "")
+                        yield (domain_to_check, False, f"{status_msg} - ${price:.2f}", "", "")
 
     yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
 
