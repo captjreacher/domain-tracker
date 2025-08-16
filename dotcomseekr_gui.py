@@ -20,6 +20,7 @@ except ImportError as e:
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
+from registrars import get_registrar
 import threading
 import queue
 from PIL import Image
@@ -341,47 +342,45 @@ def open_print_window():
     print_window = PrintWindow(app, data_to_print=results_data)
     print_window.grab_set()
 
-def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
-    # This function will now create a frame for each result line
+def display_formatted_result(domain_name, is_available, status_msg, registrar_name):
+    search_url = buy_url = None
+    if is_available:
+        registrar_config = next((r for r in config_data.get('registrars', []) if r.get('name') == registrar_name), {})
+        registrar_module = get_registrar(registrar_name)
+        search_url = registrar_module.search_url(domain_name, registrar_config)
+        buy_url = registrar_module.purchase_url(domain_name, registrar_config)
+
     result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
     result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
     output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 
-    # Domain Name Label (Clickable)
     domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
-        print(f"Search URL: {search_url}")
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
-        Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
+        Tooltip(domain_label, f"Click to view '{domain_name}' on {registrar_name}", app)
 
-    # Status Label
     status_color = "#2ECC71" if is_available else "#E74C3C"
     status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
     status_label.pack(side="left", padx=(0, 10))
 
-    # Buy Now Button
     if is_available and buy_url:
-        print(f"Buy URL: {buy_url}")
         buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
                                              command=lambda url=buy_url: webbrowser.open_new_tab(url),
                                              fg_color="#2ECC71", hover_color="#27AE60")
         buy_button.pack(side="right", padx=(10, 0))
-    # Add a spacer to push everything to the left
+
     spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
     spacer.pack(side="left", expand=True, fill="x")
+
+    return search_url, buy_url
 
 
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
-                               registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
+                               registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
                                min_price, max_price, expired, pending_delete):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG domain_check_thread_target: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG domain_check_thread_target: nc_use_sandbox = {nc_use_sandbox}")
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -405,8 +404,7 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
-                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
-                nc_affiliate_id=nc_affiliate_id, exclude_numbers=exclude_numbers, max_chars=max_chars,
+                exclude_numbers=exclude_numbers, max_chars=max_chars,
                 min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
@@ -441,10 +439,14 @@ def process_results_queue(results_queue):
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status, search_url, buy_url = data
-            results_data.append(data)
+            domain, available, status, registrar_name = data
+            registrar_config = next((r for r in config_data.get('registrars', []) if r.get('name') == registrar_name), {})
+            registrar_module = get_registrar(registrar_name)
+            search_url = registrar_module.search_url(domain, registrar_config) if available else None
+            buy_url = registrar_module.purchase_url(domain, registrar_config) if available else None
+            results_data.append((domain, available, status, search_url, buy_url))
             if not (show_only_available and not available):
-                display_formatted_result(domain, available, status, search_url, buy_url)
+                display_formatted_result(domain, available, status, registrar_name)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
@@ -476,12 +478,6 @@ def start_domain_checks_command():
     joiner_both_kw_state = app.joiner_both_var.get()
 
     registrar_choice = combobox_registrar.get()
-    user_prefs = config_data.get('user_preferences', {})
-    nc_api_user = user_prefs.get('namecheap_api_username', '')
-    nc_api_key = user_prefs.get('namecheap_api_key', '')
-    nc_client_ip = user_prefs.get('namecheap_client_ip', '')
-    nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
-    nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
 
     exclude_numbers = app.exclude_numbers_var.get() == 1
     max_chars_str = entry_max_chars.get().strip()
@@ -502,8 +498,8 @@ def start_domain_checks_command():
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
-              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
-              results_q, app.stop_event, exclude_numbers, max_chars, min_price, max_price, expired, pending_delete),
+              registrar_choice, results_q, app.stop_event, exclude_numbers, max_chars,
+              min_price, max_price, expired, pending_delete),
         daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)

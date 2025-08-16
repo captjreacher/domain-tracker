@@ -5,6 +5,7 @@ from email.mime.text import MIMEText
 import re
 import requests
 import xml.etree.ElementTree as ET
+from registrars import get_registrar
 
 # Wildcard Replacement Lists
 PREFIX_WILDCARD_COMMON_STRINGS = [
@@ -139,14 +140,8 @@ def generate_smart_keyword_variations(base_keyword):
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
                  exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
-    print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
     if not base_keyword.strip(): return
 
     original_user_keyword = base_keyword.strip()
@@ -209,11 +204,9 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     available_found_count = 0
     variations_checked_count = 0
 
-    can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
     is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
 
     if is_demo_mode:
-        can_use_live_check = False
         registrar_choice = "Default Mock"
         print("DEBUG: Demo mode is active. Forcing use of mock domain checker.")
 
@@ -277,36 +270,24 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         continue
 
                     variations_checked_count += 1
-                    is_avail = False
-                    status_msg = "Error: Check not performed."
-                    price = 0
-
-                    if can_use_live_check:
-                        time.sleep(0.2) # Further reduced delay for rate limiting
-                        is_avail, status_msg, price = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
-                    else:
-                        if registrar_choice == "Namecheap API": # Credentials were missing
-                            status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
-                        # For "Default Mock" or any other non-Namecheap API choice, or if Namecheap creds were missing.
-                        is_avail, mock_status_detail, price = simple_mock_domain_check(domain_to_check, expired=expired, pending_delete=pending_delete)
-                        if "Error: Namecheap API selected" in status_msg: # Keep the error if it was a creds issue
-                             status_msg = f"{mock_status_detail} (Fallback from: {status_msg})"
-                        else: # Just use the mock status for other registrars
-                             status_msg = f"{mock_status_detail} ({registrar_choice})"
+                    registrar_module = get_registrar(registrar_choice)
+                    registrar_config = {}
+                    if config and isinstance(config.get('registrars'), list):
+                        registrar_config = next((r for r in config['registrars'] if r.get('name') == registrar_choice), {})
+                    is_avail, status_msg, price = registrar_module.check(
+                        domain_to_check, registrar_config, expired=expired, pending_delete=pending_delete)
 
                     if price < min_price or price > max_price:
                         continue
 
+                    status_msg = f"{status_msg} ({registrar_choice})"
                     if is_avail:
                         available_found_count += 1
-                        # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
-                        search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
-                        buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
-                        yield (domain_to_check, True, f"{status_msg} - ${price:.2f}", search_url, buy_url)
+                        yield (domain_to_check, True, f"{status_msg} - ${price:.2f}", registrar_choice)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
                             yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
                     else:
-                        yield (domain_to_check, False, f"{status_msg} - ${price:.2f}", "", "")
+                        yield (domain_to_check, False, f"{status_msg} - ${price:.2f}", registrar_choice)
 
     yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
 
