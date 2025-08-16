@@ -2,6 +2,7 @@
 import json
 import os
 
+# Default path for configuration file
 CONFIG_FILE_PATH = "config.json"
 
 DEFAULT_CONFIG = {
@@ -23,30 +24,40 @@ DEFAULT_CONFIG = {
   }
 }
 
-def load_config():
-    """Loads configuration from CONFIG_FILE_PATH.
-    Returns a tuple: (config_data, status_message).
-    status_message is None if successful, or an error/warning string if issues occurred.
+def load_config(path: str = CONFIG_FILE_PATH):
+    """Loads configuration from ``path``.
+
+    Parameters
+    ----------
+    path: str, optional
+        Path to the configuration file. Defaults to ``CONFIG_FILE_PATH``.
+
+    Returns
+    -------
+    tuple
+        (config_data, status_message). ``status_message`` is ``None`` if
+        successful, or an error/warning string if issues occurred.
     """
     print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
-    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    absolute_config_path = os.path.abspath(path)
     print(f"DEBUG_CONFIG: load_config - Effective CONFIG_FILE_PATH: {absolute_config_path}")
     status_message = None
     try:
-        if not os.path.exists(CONFIG_FILE_PATH):
+        if not os.path.exists(path):
             status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
             print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
-            save_config(DEFAULT_CONFIG) # Create with defaults if not exists
+            save_config(DEFAULT_CONFIG, path=path)  # Create with defaults if not exists
             return DEFAULT_CONFIG, status_message
 
         print(f"DEBUG_CONFIG: load_config - {absolute_config_path} exists. Reading...")
         try:
-            with open(CONFIG_FILE_PATH, 'r') as f_raw: raw_content = f_raw.read()
+            with open(path, 'r') as f_raw:
+                raw_content = f_raw.read()
             print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
         except Exception as e_read:
             print(f"DEBUG_CONFIG: load_config - Error reading raw file content: {e_read}")
 
-        with open(CONFIG_FILE_PATH, 'r') as f:
+        with open(path, 'r') as f:
             config_data = json.load(f)
 
         # Basic validation and merging with defaults for missing keys
@@ -98,7 +109,9 @@ def load_config():
         print(status_message)
         return DEFAULT_CONFIG, status_message
     except json.JSONDecodeError as e:
-        status_message = f"Error: Could not decode JSON from {CONFIG_FILE_PATH}. File may be corrupted. Using default settings. Details: {e}"
+        status_message = (
+            f"Error: Could not decode JSON from {path}. File may be corrupted. Using default settings. Details: {e}"
+        )
         print(status_message)
         return DEFAULT_CONFIG, status_message
     except Exception as e:
@@ -107,18 +120,20 @@ def load_config():
         return DEFAULT_CONFIG, status_message
 
 
-def save_config(data):
-    """Saves the given data to CONFIG_FILE_PATH as JSON."""
+def save_config(data, path: str = CONFIG_FILE_PATH):
+    """Saves the given data to ``path`` as JSON."""
     print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
-    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
+    absolute_config_path = os.path.abspath(path)
     print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
-    print(f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}")
+    print(
+        f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}"
+    )
     try:
-        with open(CONFIG_FILE_PATH, 'w') as f:
+        with open(path, 'w') as f:
             json.dump(data, f, indent=2)
-        # print(f"Configuration saved to {CONFIG_FILE_PATH}") # Original debug print, removed per new spec
+        # print(f"Configuration saved to {path}") # Original debug print, removed per new spec
     except Exception as e:
-        print(f"Error saving configuration to {absolute_config_path}: {e}") # Used absolute_config_path here
+        print(f"Error saving configuration to {absolute_config_path}: {e}")  # Used absolute_config_path here
 
 if __name__ == '__main__':
     # Test functions
