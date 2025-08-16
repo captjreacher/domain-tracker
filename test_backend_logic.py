@@ -1,6 +1,14 @@
 import unittest
 import threading
-from backend_logic import check_domain, SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP, is_domain_available
+from backend_logic import (
+    check_domain,
+    SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP,
+    is_domain_available,
+    _expand_prefixes,
+    _expand_suffixes,
+    _build_domain,
+    _check_availability,
+)
 import backend_logic as backend_logic_module
 
 # Helper to count items in a generator
@@ -8,6 +16,48 @@ def count_gen_items(gen):
     return sum(1 for _ in gen)
 
 class TestBackendLogic(unittest.TestCase):
+
+    def test_expand_prefixes_and_suffixes(self):
+        prefixes = _expand_prefixes("pre*,x")
+        self.assertIn("prein", prefixes)
+        self.assertIn("prea", prefixes)
+        self.assertIn("x", prefixes)
+        self.assertNotIn("pre*", prefixes)
+
+        suffixes = _expand_suffixes("suf*,y")
+        self.assertIn("sufly", suffixes)
+        self.assertIn("sufa", suffixes)
+        self.assertIn("y", suffixes)
+        self.assertNotIn("suf*", suffixes)
+
+    def test_build_domain(self):
+        domain = _build_domain("pre", "core", "suf", "com", "-", "-")
+        self.assertEqual(domain, "pre-core-suf.com")
+        domain2 = _build_domain("", "core", "", "com", "-", "-")
+        self.assertEqual(domain2, "core.com")
+
+    def test_check_availability_helper(self):
+        original_simple = backend_logic_module.simple_mock_domain_check
+        backend_logic_module.simple_mock_domain_check = lambda d, expired, pending_delete: (True, "Available (Mock)", 10.0)
+        result = _check_availability(
+            "test.com",
+            "Default Mock",
+            False,
+            "",
+            "",
+            "",
+            True,
+            "affid",
+            False,
+            False,
+            0,
+            100,
+        )
+        backend_logic_module.simple_mock_domain_check = original_simple
+        self.assertIsNotNone(result)
+        domain, available, status, search_url, buy_url = result
+        self.assertTrue(available)
+        self.assertIn("test.com", domain)
 
     def test_basic_generation(self):
         """Test basic domain generation with simple inputs."""
