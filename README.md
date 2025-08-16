@@ -96,3 +96,7 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 *   `.gitignore`: Specifies intentionally untracked files that Git should ignore.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
+
+## Admin Resources
+
+* [ICANN Registrar Accreditation](docs/registrar_accreditation.md)
