@@ -76,7 +76,7 @@ demo_label = None
 
 # Set window title
 app.title("DotcomSeekr")
-app.geometry("700x750")
+app.geometry("800x750")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
@@ -120,7 +120,7 @@ else: # Ultimate fallback if presets are empty or malformed
     default_num_domains_value = "10"
 
 
-TARGET_PANEL_WIDTH = 432
+TARGET_PANEL_WIDTH = 250
 
 # --- Functions for GUI Logic ---
 import webbrowser
@@ -152,11 +152,20 @@ def toggle_left_panel_visibility():
     is_left_panel_collapsed = not is_left_panel_collapsed
     if is_left_panel_collapsed:
         left_frame.pack_forget()
-        if collapse_expand_button: collapse_expand_button.configure(text="►")
+        if collapse_expand_button:
+            collapse_expand_button.configure(text="►")
         log_message("Left panel collapsed.")
     else:
-        left_frame.pack(side="left", fill="y", padx=(10,0), pady=(10,10), before=toggle_button_frame)
-        if collapse_expand_button: collapse_expand_button.configure(text="◄")
+        left_frame.pack(
+            side="left",
+            fill="both",
+            expand=True,
+            padx=(10, 0),
+            pady=(10, 10),
+            before=toggle_button_frame,
+        )
+        if collapse_expand_button:
+            collapse_expand_button.configure(text="◄")
         log_message("Left panel expanded.")
 
 def open_settings_window():
@@ -273,14 +282,21 @@ def open_help_window():
     else: app.help_window.focus()
 
 # --- Main Layout Frames ---
-left_frame = customtkinter.CTkScrollableFrame( master=app, width=400, fg_color="transparent", label_text="Controls & Inputs", label_font=widget_font, label_text_color="#ff4f00")
-left_frame.pack(side="left", fill="y", padx=(10,0), pady=(10,10))
+left_frame = customtkinter.CTkScrollableFrame(
+    master=app,
+    width=500,
+    fg_color="transparent",
+    label_text="Controls & Inputs",
+    label_font=widget_font,
+    label_text_color="#ff4f00",
+)
+left_frame.pack(side="left", fill="both", expand=True, padx=(10, 0), pady=(10, 10))
 toggle_button_frame = customtkinter.CTkFrame( master=app, width=30, fg_color="transparent")
 toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
 collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
 collapse_expand_button.pack(anchor="n", pady=10, expand=False)
-right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
-right_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=(10,10))
+right_frame = customtkinter.CTkFrame(app, width=250, fg_color="transparent")
+right_frame.pack(side="left", fill="both", padx=(5, 10), pady=(10, 10))
 right_frame.grid_rowconfigure(0, weight=1)
 right_frame.grid_rowconfigure(1, weight=0)
 right_frame.grid_rowconfigure(2, weight=0)
@@ -520,7 +536,7 @@ def stop_domain_checks_command():
 # --- Input Fields and Labels (now in left_frame) ---
 seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
 # Adjusted padding: top 20, bottom 15 (5mm approx)
-seek_params_group_frame.pack(pady=(20, 15), padx=0, fill='x', anchor='n')
+seek_params_group_frame.pack(pady=(20, 15), padx=0, fill='both', expand=True, anchor='n')
 seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
 seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
 prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
