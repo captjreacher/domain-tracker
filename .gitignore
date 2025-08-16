@@ -150,6 +150,7 @@ $RECYCLE.BIN/
 # settings.local.py
 # .secrets
 # .env.*.local
+secrets.json
 
 # Other
 *.swp

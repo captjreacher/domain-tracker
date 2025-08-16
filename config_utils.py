@@ -3,6 +3,7 @@ import json
 import os
 
 CONFIG_FILE_PATH = "config.json"
+SECRETS_FILE_PATH = "secrets.json"
 
 DEFAULT_CONFIG = {
   "registrars": [
@@ -22,6 +23,34 @@ DEFAULT_CONFIG = {
     "namecheap_affiliate_id": ""
   }
 }
+
+
+def apply_external_credentials(config_data):
+    """Override credential fields with environment variables or values from SECRETS_FILE_PATH."""
+    prefs = config_data.get("user_preferences", {})
+
+    env_map = {
+        "namecheap_api_key": os.getenv("NAMECHEAP_API_KEY"),
+        "namecheap_api_username": os.getenv("NAMECHEAP_API_USERNAME"),
+        "namecheap_client_ip": os.getenv("NAMECHEAP_CLIENT_IP"),
+    }
+
+    for key, value in env_map.items():
+        if value:
+            prefs[key] = value
+
+    missing = [k for k, v in env_map.items() if not v]
+    if missing and os.path.exists(SECRETS_FILE_PATH):
+        try:
+            with open(SECRETS_FILE_PATH, "r") as f:
+                secrets = json.load(f)
+            for key in missing:
+                if key in secrets:
+                    prefs[key] = secrets[key]
+        except Exception as e:
+            print(f"Error loading secrets from {SECRETS_FILE_PATH}: {e}")
+
+    config_data["user_preferences"] = prefs
 
 def load_config():
     """Loads configuration from CONFIG_FILE_PATH.
@@ -90,6 +119,7 @@ def load_config():
         #     if status_message is None: status_message = ""
         #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
 
+        apply_external_credentials(config_data)
         print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA')}")
         return config_data, status_message
 
