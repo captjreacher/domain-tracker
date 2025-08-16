@@ -39,6 +39,19 @@ A desktop application to check domain name availability with various TLDs and su
     ```
     (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
 
+## Developer Quick Start
+
+To quickly launch the app for development, use the provided scripts which optionally install dependencies before running.
+
+- **Unix/macOS**:
+  ```bash
+  ./start_dev.sh
+  ```
+- **Windows**:
+  ```
+  start_dev.bat
+  ```
+
 ## Running the Application
 
 1.  Navigate to the project directory in your terminal:
