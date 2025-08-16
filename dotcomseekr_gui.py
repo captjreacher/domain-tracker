@@ -25,6 +25,7 @@ import queue
 from PIL import Image
 import os
 import webbrowser
+from version import __version__
 
 
 # --- Tooltip Helper Class ---
@@ -75,7 +76,7 @@ collapse_expand_button = None
 demo_label = None
 
 # Set window title
-app.title("DotcomSeekr")
+app.title(f"DotcomSeekr v{__version__}")
 app.geometry("700x750")
 app.configure(fg_color="#000000")
 
@@ -124,6 +125,7 @@ TARGET_PANEL_WIDTH = 432
 
 # --- Functions for GUI Logic ---
 import webbrowser
+from version import __version__
 
 def create_clickable_label(parent, text, url):
     """Creates a clickable label that opens a URL."""
