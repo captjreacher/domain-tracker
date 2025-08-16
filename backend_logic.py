@@ -5,6 +5,9 @@ from email.mime.text import MIMEText
 import re
 import requests
 import xml.etree.ElementTree as ET
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Wildcard Replacement Lists
 PREFIX_WILDCARD_COMMON_STRINGS = [
@@ -141,12 +144,12 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
                  nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
                  exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
-    print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
-    print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
+    logger.debug("check_domain: registrar_choice = '%s'", registrar_choice)
+    logger.debug("check_domain: nc_api_user = '%s'", nc_api_user)
+    logger.debug("check_domain: nc_api_key = '%s'", (nc_api_key[:5] + '...' if nc_api_key else ''))
+    logger.debug("check_domain: nc_client_ip = '%s'", nc_client_ip)
+    logger.debug("check_domain: nc_use_sandbox = %s", nc_use_sandbox)
+    logger.debug("check_domain: nc_affiliate_id = '%s'", nc_affiliate_id)
     if not base_keyword.strip(): return
 
     original_user_keyword = base_keyword.strip()
@@ -215,7 +218,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     if is_demo_mode:
         can_use_live_check = False
         registrar_choice = "Default Mock"
-        print("DEBUG: Demo mode is active. Forcing use of mock domain checker.")
+        logger.debug("Demo mode is active. Forcing use of mock domain checker.")
 
     for current_base_keyword_variant in keywords_to_process:
         if "*" in current_base_keyword_variant:

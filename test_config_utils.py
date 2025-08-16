@@ -34,12 +34,14 @@ class TestConfigUtils(unittest.TestCase):
         if Path(config_utils.CONFIG_FILE_PATH).exists():
             Path(config_utils.CONFIG_FILE_PATH).unlink()
 
-        config, message = load_config()
+        with self.assertLogs('config_utils', level='DEBUG') as log:
+            config, message = load_config()
         self.assertEqual(config, DEFAULT_CONFIG)
         self.assertIsNotNone(message)
         self.assertIn("Warning: Config file not found", message)
         # Check if a default config file was created
         self.assertTrue(Path(config_utils.CONFIG_FILE_PATH).exists())
+        self.assertTrue(any("load_config called" in msg for msg in log.output))
 
     def test_load_config_valid_file(self):
         """Test load_config with a valid config file."""
