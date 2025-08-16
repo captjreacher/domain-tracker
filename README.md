@@ -15,6 +15,7 @@ A desktop application to check domain name availability with various TLDs and su
 *   "Smart" keyword variations (vowel swaps, common appends, basic wildcard '*' support).
 *   Joiner character option for domain name parts.
 *   Affiliate links for Namecheap to support the developer.
+*   Optional AI‑generated prefixes and suffixes for creative domain suggestions.
 
 ## Prerequisites
 
