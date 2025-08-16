@@ -163,3 +163,6 @@ nbbuild/
 nbdist/
 .nb-gradle/
 .nb-shadow-build-log.txt
+
+# Archives
+*.zip
