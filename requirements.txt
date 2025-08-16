@@ -1,4 +1,4 @@
-customtkinter
-requests
-Pillow
-setuptools
+customtkinter==5.2.2
+requests==2.32.4
+Pillow==11.3.0
+setuptools==80.9.0
