@@ -19,7 +19,9 @@ DEFAULT_CONFIG = {
     "namecheap_api_username": "",
     "namecheap_client_ip": "",
     "namecheap_use_sandbox": True,
-    "namecheap_affiliate_id": ""
+    "namecheap_affiliate_id": "",
+    "supabase_url": "",
+    "supabase_anon_key": ""
   }
 }
 
