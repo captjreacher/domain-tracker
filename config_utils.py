@@ -1,26 +1,45 @@
 # config_utils.py
 import json
 import os
+import logging
 
 # Default path for configuration file
 CONFIG_FILE_PATH = "config.json"
+SECRETS_FILE_PATH = "secrets.json"
 
 DEFAULT_CONFIG = {
   "registrars": [
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="},
-    {"name": "Namecheap API", "api_mock_url": "LIVE"} # Identifier for live API
+    {
+      "name": "Default Mock",
+      "search_url_template": "https://api.example.com/search?domain={domain}",
+      "purchase_url_template": "https://api.example.com/buy?domain={domain}"
+    },
+    {
+      "name": "Namecheap API",
+      "api_key": "",
+      "api_user": "",
+      "client_ip": "",
+      "use_sandbox": True,
+      "affiliate_id": "",
+      "search_url_template": "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}",
+      "purchase_url_template": "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}&action=addtocart"
+    },
+    {
+      "name": "GoDaddy",
+      "search_url_template": "https://www.godaddy.com/domainsearch/find?domainToCheck={domain}",
+      "purchase_url_template": "https://www.godaddy.com/domainsearch/buy?domainToCheck={domain}"
+    }
   ],
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
   "faqs": [{"question": "Default Q", "answer": "Default A"}],
+  # Placeholder for a persisted license key. An empty string indicates
+  # that the application will prompt the user on first run.
+  "license_key": "",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "",
-    "namecheap_api_username": "",
-    "namecheap_client_ip": "",
-    "namecheap_use_sandbox": True,
-    "namecheap_affiliate_id": ""
+    "demo_account": False
   }
 }
 
@@ -49,13 +68,14 @@ def load_config(path: str = CONFIG_FILE_PATH):
             save_config(DEFAULT_CONFIG, path=path)  # Create with defaults if not exists
             return DEFAULT_CONFIG, status_message
 
-        print(f"DEBUG_CONFIG: load_config - {absolute_config_path} exists. Reading...")
+        logger.debug("load_config - %s exists. Reading...", absolute_config_path)
         try:
             with open(path, 'r') as f_raw:
                 raw_content = f_raw.read()
             print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
+logger.debug("load_config - Raw content of %s (first 500 chars):\n%s", absolute_config_path, raw_content[:500])
         except Exception as e_read:
-            print(f"DEBUG_CONFIG: load_config - Error reading raw file content: {e_read}")
+            logger.error("load_config - Error reading raw file content: %s", e_read)
 
         with open(path, 'r') as f:
             config_data = json.load(f)
@@ -67,7 +87,7 @@ def load_config(path: str = CONFIG_FILE_PATH):
                 config_data[key] = default_value
                 updated = True
                 warning_msg = f"Warning: Key '{key}' missing in config.json. Using default value."
-                print(warning_msg)
+                logger.warning(warning_msg)
                 if status_message is None: status_message = "" # Initialize if this is the first issue
                 status_message += warning_msg + " "
 
@@ -87,7 +107,7 @@ def load_config(path: str = CONFIG_FILE_PATH):
                     loaded_user_prefs[pref_key] = pref_default_value
                     user_prefs_updated = True
                     warning_msg_pref = f"Warning: User preference key '{pref_key}' missing. Using default."
-                    print(warning_msg_pref)
+                    logger.warning(warning_msg_pref)
                     if status_message is None: status_message = ""
                     status_message += warning_msg_pref + " "
 
@@ -101,12 +121,13 @@ def load_config(path: str = CONFIG_FILE_PATH):
         #     if status_message is None: status_message = ""
         #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
 
+        apply_external_credentials(config_data)
         print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA')}")
         return config_data, status_message
 
     except FileNotFoundError: # This case is handled by os.path.exists, but as a safeguard
         status_message = f"Error: Config file disappeared before it could be read. Using default settings."
-        print(status_message)
+        logger.error(status_message)
         return DEFAULT_CONFIG, status_message
     except json.JSONDecodeError as e:
         status_message = (
@@ -116,7 +137,7 @@ def load_config(path: str = CONFIG_FILE_PATH):
         return DEFAULT_CONFIG, status_message
     except Exception as e:
         status_message = f"An unexpected error occurred while loading config: {e}. Using default settings."
-        print(status_message)
+        logger.error(status_message)
         return DEFAULT_CONFIG, status_message
 
 
@@ -137,11 +158,11 @@ def save_config(data, path: str = CONFIG_FILE_PATH):
 
 if __name__ == '__main__':
     # Test functions
-    print("Testing config_utils...")
+    logger.info("Testing config_utils...")
     config, message = load_config() # Adjusted for two return values
-    print(f"\nLoad status message: {message}")
-    print("\nLoaded config:")
-    print(json.dumps(config, indent=2))
+    logger.info("\nLoad status message: %s", message)
+    logger.info("\nLoaded config:")
+    logger.info(json.dumps(config, indent=2))
 
     # Example of modifying and saving (optional test)
     # print("\nAttempting to modify and save 'default_num_domains_limit'...")

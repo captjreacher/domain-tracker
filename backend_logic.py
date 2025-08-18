@@ -5,6 +5,7 @@ from email.mime.text import MIMEText
 import re
 import requests
 import xml.etree.ElementTree as ET
+from registrars import get_registrar
 
 # Wildcard Replacement Lists
 PREFIX_WILDCARD_COMMON_STRINGS = [
@@ -42,10 +43,10 @@ def simple_mock_domain_check(domain_name, expired=False, pending_delete=False):
 def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
     """
     Checks domain availability using Namecheap API.
-    Returns a tuple (available, status_message).
+    Returns a tuple (available, status_message, price).
     """
     if not all([nc_api_key, nc_api_user, nc_client_ip, domain_name]):
-        return (False, "Error: Missing API credentials or domain for live check.")
+        return (False, "Error: Missing API credentials or domain for live check.", 0)
 
     if nc_use_sandbox:
         api_endpoint = "https://api.sandbox.namecheap.com/xml.response"
@@ -71,13 +72,10 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
             for err in api_errors:
                 if err.text is not None:
                     error_messages.append(err.text)
-                    # Check for specific error 1011150
                     if err.get("Number") == "1011150":
-                        # Try to extract the detected IP from the error message
-                        # Example message: "Invalid request IP: XX.XX.XX.XX"
                         match = re.search(r"Invalid request IP: ([\d\.]+)", err.text)
                         detected_ip_by_namecheap = match.group(1) if match else "unknown"
-                        user_configured_ip = nc_client_ip # From function params
+                        user_configured_ip = nc_client_ip
                         custom_error_msg = (
                             f"Error: Namecheap API - Invalid request IP. "
                             f"Namecheap rejected the request because it came from IP: {detected_ip_by_namecheap}. "
@@ -86,23 +84,21 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
                             f"is whitelisted in your Namecheap API settings, and that 'namecheap_client_ip' in your "
                             f"config.json matches this whitelisted IP."
                         )
-                        return (False, custom_error_msg)
-            return (False, f"Error: API - {', '.join(error_messages)}")
+                        return (False, custom_error_msg, 0)
+            return (False, f"Error: API - {', '.join(error_messages)}", 0)
 
         command_response = root.find("namecheap:CommandResponse", ns)
         if command_response is None:
-            return (False, "Error: Invalid API response (CommandResponse missing).")
+            return (False, "Error: Invalid API response (CommandResponse missing).", 0)
 
         domain_check_result = command_response.find(f".//namecheap:DomainCheckResult[@Domain='{domain_name}']", ns)
 
         if domain_check_result is None:
             api_status_attr = root.get('Status', 'UNKNOWN')
             if api_status_attr == "ERROR" and not api_errors:
-                 return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).")
-            return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}")
+                 return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).", 0)
+            return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}", 0)
 
-        # Debug lines removed.
-        # The fix is to use .get("Available") instead of .get("IsAvailable")
         is_avail_str = domain_check_result.get("Available")
         price = round(random.uniform(5, 100), 2)
 
@@ -127,19 +123,116 @@ COMMON_WILDCARD_WORDS = [
 ]
 
 def generate_smart_keyword_variations(base_keyword):
-    # Ensure base_keyword is a string, handle if None or other types are passed unexpectedly
     if not isinstance(base_keyword, str):
-        # Or raise an error, or return empty list, depending on desired strictness
         return []
-    # Temporarily simplified to focus on prefix/suffix wildcard logic.
-    # It no longer processes '*' for base_keywords itself,
-    # nor does it do vowel swaps or other appends.
     return [base_keyword.strip()] if base_keyword.strip() else []
+
+
+def _expand_prefixes(prefixes_str):
+    """Expand comma separated prefixes including wildcard "*" values."""
+    raw_inputs = [p.strip() for p in prefixes_str.split(',') if p.strip()]
+    expanded = set()
+    if not raw_inputs:
+        expanded.add("")
+    else:
+        for prefix in raw_inputs:
+            if "*" in prefix:
+                star = prefix.find("*")
+                before, after = prefix[:star], prefix[star + 1:]
+                for common in PREFIX_WILDCARD_COMMON_STRINGS:
+                    expanded.add(before + common + after)
+                for char in PREFIX_WILDCARD_SINGLE_CHARS:
+                    expanded.add(before + char + after)
+            else:
+                expanded.add(prefix)
+    return list(expanded) or [""]
+
+
+def _expand_suffixes(suffixes_str):
+    """Expand comma separated suffixes including wildcard "*" values."""
+    raw_inputs = [s.strip() for s in suffixes_str.split(',') if s.strip()]
+    expanded = set()
+    if not raw_inputs:
+        expanded.add("")
+    else:
+        for suffix in raw_inputs:
+            if "*" in suffix:
+                star = suffix.find("*")
+                before, after = suffix[:star], suffix[star + 1:]
+                for common in SUFFIX_WILDCARD_COMMON_STRINGS:
+                    expanded.add(before + common + after)
+                for char in SUFFIX_WILDCARD_SINGLE_CHARS:
+                    expanded.add(before + char + after)
+            else:
+                expanded.add(suffix)
+    return list(expanded) or [""]
+
+
+def _build_domain(prefix, base, suffix, ext, before_joiner="", after_joiner=""):
+    """Combine pieces into a domain, handling joiners and edge cases."""
+    parts = []
+    if prefix:
+        parts.append(prefix)
+    if base and before_joiner and not prefix.endswith(before_joiner):
+        parts.append(before_joiner)
+    parts.append(base)
+    if base and after_joiner and not suffix.startswith(after_joiner):
+        parts.append(after_joiner)
+    if suffix:
+        parts.append(suffix)
+    name_core = "".join(parts)
+    if before_joiner in "-_" or after_joiner in "-_":
+        char = "-" if "-" in (before_joiner, after_joiner) else "_"
+        name_core = re.sub(fr"{char}{{2,}}", char, name_core)
+    if not prefix and before_joiner and name_core.startswith(before_joiner) and not base.startswith(before_joiner):
+        name_core = name_core[len(before_joiner):]
+    if not suffix and after_joiner and name_core.endswith(after_joiner) and not base.endswith(after_joiner):
+        name_core = name_core[:-len(after_joiner)]
+    if name_core in {before_joiner, after_joiner}:
+        name_core = ""
+    if not name_core or "*" in name_core:
+        return None
+    domain = f"{name_core}.{ext}"
+    if ext.startswith(".") and not name_core.endswith(ext.lstrip(".")):
+        domain = f"{name_core}{ext}"
+    return domain
+
+
+def _check_availability(domain, registrar_choice, can_use_live_check,
+                        nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox,
+                        nc_affiliate_id, expired, pending_delete,
+                        min_price, max_price):
+    """Check availability and format the response tuple."""
+    is_avail = False
+    status_msg = "Error: Check not performed."
+    price = 0
+    if can_use_live_check:
+        time.sleep(0.2)
+        is_avail, status_msg, price = is_domain_available(domain, nc_api_key,
+                                                          nc_api_user, nc_client_ip,
+                                                          nc_use_sandbox)
+    else:
+        if registrar_choice == "Namecheap API":
+            status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
+        is_avail, mock_status, price = simple_mock_domain_check(domain, expired=expired,
+                                                               pending_delete=pending_delete)
+        if "Error: Namecheap API selected" in status_msg:
+            status_msg = f"{mock_status} (Fallback from: {status_msg})"
+        else:
+            status_msg = f"{mock_status} ({registrar_choice})"
+    if price < min_price or price > max_price:
+        return None
+    search_url = buy_url = ""
+    if is_avail and registrar_choice == "Namecheap API" and nc_affiliate_id:
+        search_url = (
+            f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={nc_affiliate_id}"
+        )
+        buy_url = f"{search_url}&action=addtocart"
+    return (domain, is_avail, f"{status_msg} - ${price:.2f}", search_url, buy_url)
 
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
                  exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
@@ -147,168 +240,109 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
     print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
     print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
-    if not base_keyword.strip(): return
+    if not base_keyword.strip():
+        return
 
     original_user_keyword = base_keyword.strip()
     keywords_to_process = generate_smart_keyword_variations(original_user_keyword)
+    parsed_prefixes = _expand_prefixes(prefixes_str)
+    parsed_suffixes = _expand_suffixes(suffixes_str)
+    parsed_extensions = [ext.strip() for ext in extensions_str.split(',') if ext.strip()] or ["com", "net", "org"]
 
-    # Process Prefixes with Wildcard Expansion
-    raw_prefix_inputs = [p.strip() for p in prefixes_str.split(',') if p.strip()]
-    expanded_parsed_prefixes = set() # Use a set to avoid duplicates initially
-
-    if not raw_prefix_inputs:
-        expanded_parsed_prefixes.add("") # Case for no prefix input
-    else:
-        for input_prefix in raw_prefix_inputs:
-            if "*" in input_prefix:
-                first_star_index = input_prefix.find("*")
-                p_before_star = input_prefix[:first_star_index]
-                p_after_star = input_prefix[first_star_index+1:] # Part after the first star
-
-                for common_str in PREFIX_WILDCARD_COMMON_STRINGS:
-                    expanded_parsed_prefixes.add(p_before_star + common_str + p_after_star)
-                for char_val in PREFIX_WILDCARD_SINGLE_CHARS:
-                    expanded_parsed_prefixes.add(p_before_star + char_val + p_after_star)
-                # Do not add the original input_prefix containing '*'
-            else:
-                expanded_parsed_prefixes.add(input_prefix) # Add non-wildcard prefix as is
-
-    # Convert set to list for iteration; ensure [""] if empty (e.g. if only '*' was input and resulted in no valid expansions)
-    parsed_prefixes = list(expanded_parsed_prefixes)
-    if not parsed_prefixes: # If the set is empty after processing (e.g. user only entered '*' and it expanded to nothing)
-        parsed_prefixes = [""] # Default to one iteration with an empty prefix
-
-    # Process Suffixes with Wildcard Expansion
-    raw_suffix_inputs = [s.strip() for s in suffixes_str.split(',') if s.strip()]
-    expanded_parsed_suffixes = set() # Use a set to avoid duplicates initially
-
-    if not raw_suffix_inputs:
-        expanded_parsed_suffixes.add("") # Case for no suffix input
-    else:
-        for input_suffix in raw_suffix_inputs:
-            if "*" in input_suffix:
-                first_star_index = input_suffix.find("*")
-                s_before_star = input_suffix[:first_star_index]
-                s_after_star = input_suffix[first_star_index+1:] # Part after the first star
-
-                for common_str in SUFFIX_WILDCARD_COMMON_STRINGS:
-                    expanded_parsed_suffixes.add(s_before_star + common_str + s_after_star)
-                for char_val in SUFFIX_WILDCARD_SINGLE_CHARS:
-                    expanded_parsed_suffixes.add(s_before_star + char_val + s_after_star)
-                # Do not add the original input_suffix containing '*'
-            else:
-                expanded_parsed_suffixes.add(input_suffix) # Add non-wildcard suffix as is
-
-    # Convert set to list for iteration; ensure [""] if empty
-    parsed_suffixes = list(expanded_parsed_suffixes)
-    if not parsed_suffixes:
-        parsed_suffixes = [""] # Default to one iteration with an empty suffix
-
-    parsed_extensions = [ext.strip() for ext in extensions_str.split(',') if ext.strip()]
-    if not parsed_extensions: parsed_extensions = ["com", "net", "org"]
     available_found_count = 0
     variations_checked_count = 0
-
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
     is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
-
     if is_demo_mode:
-        can_use_live_check = False
         registrar_choice = "Default Mock"
-        print("DEBUG: Demo mode is active. Forcing use of mock domain checker.")
+        logger.debug("Demo mode is active. Forcing use of mock domain checker.")
 
-    for current_base_keyword_variant in keywords_to_process:
-        if "*" in current_base_keyword_variant:
-            # print(f"DEBUG: Skipping base keyword variant with '*': {current_base_keyword_variant}") # Optional debug
-            continue # Skip this variant entirely if it contains a literal '*'
+    before_joiner = after_joiner = ""
+    if joiner_char != "n/a" and joiner_char.strip():
+        valid = joiner_char.strip()
+        if joiner_both_kw == 1:
+            before_joiner = after_joiner = valid
+        else:
+            if joiner_before_kw == 1:
+                before_joiner = valid
+            if joiner_after_kw == 1:
+                after_joiner = valid
 
-        if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return
-        actual_before_joiner = ""; actual_after_joiner = ""
-        if joiner_char != "n/a" and joiner_char.strip() != "":
-            valid_joiner_char = joiner_char.strip()
-            if joiner_both_kw == 1: actual_before_joiner = valid_joiner_char; actual_after_joiner = valid_joiner_char
-            else:
-                if joiner_before_kw == 1: actual_before_joiner = valid_joiner_char
-                if joiner_after_kw == 1: actual_after_joiner = valid_joiner_char
-
-        for prefix_part in parsed_prefixes:
-            if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return
-            for suffix_part in parsed_suffixes:
-                if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return
-                name_parts = []
-                if prefix_part: name_parts.append(prefix_part)
-                if current_base_keyword_variant and actual_before_joiner:
-                    if not prefix_part.endswith(actual_before_joiner): name_parts.append(actual_before_joiner)
-                name_parts.append(current_base_keyword_variant)
-                if current_base_keyword_variant and actual_after_joiner:
-                    if not suffix_part.startswith(actual_after_joiner): name_parts.append(actual_after_joiner)
-                if suffix_part: name_parts.append(suffix_part)
-                name_core_intermediate = "".join(name_parts)
-                name_core = name_core_intermediate
-                if actual_before_joiner == "-" or actual_after_joiner == "-": name_core = re.sub(r'-{2,}', '-', name_core_intermediate)
-                elif actual_before_joiner == "_" or actual_after_joiner == "_": name_core = re.sub(r'_{2,}', '_', name_core_intermediate)
-                if not prefix_part and name_core.startswith(actual_before_joiner) and actual_before_joiner:
-                     if not current_base_keyword_variant.startswith(actual_before_joiner): name_core = name_core[len(actual_before_joiner):]
-                if not suffix_part and name_core.endswith(actual_after_joiner) and actual_after_joiner:
-                     if not current_base_keyword_variant.endswith(actual_after_joiner): name_core = name_core[:-len(actual_after_joiner)]
-                if name_core == actual_before_joiner and name_core == actual_after_joiner and name_core: name_core = ""
-                elif name_core == actual_before_joiner and actual_before_joiner and not actual_after_joiner: name_core = ""
-                elif name_core == actual_after_joiner and actual_after_joiner and not actual_before_joiner: name_core = ""
-                if not name_core: # If name_core became empty after joiner logic (e.g. only joiners, no actual parts)
-                    # print(f"DEBUG: Skipping empty name_core derived from: P='{prefix_part}', K='{current_base_keyword_variant}', S='{suffix_part}' Joiners: '{actual_before_joiner}', '{actual_after_joiner}'")
-                    continue # Skip to the next suffix_part, or prefix_part if no suffixes
-
-                if "*" in name_core:
-                    # print(f"DEBUG: Skipping name_core containing '*': {name_core}") # Optional debug
-                    continue # Skip this name_core entirely if it somehow still contains a literal '*'
-
-                for ext_part in parsed_extensions:
-                    if stop_event and stop_event.is_set(): yield ("stopped", None, "Domain checking was stopped by the user."); return
+    for kw_variant in keywords_to_process:
+        if "*" in kw_variant:
+            continue
+        if stop_event and stop_event.is_set():
+            yield ("stopped", None, "Domain checking was stopped by the user.")
+            return
+        for prefix in parsed_prefixes:
+            if stop_event and stop_event.is_set():
+                yield ("stopped", None, "Domain checking was stopped by the user.")
+                return
+            for suffix in parsed_suffixes:
+                if stop_event and stop_event.is_set():
+                    yield ("stopped", None, "Domain checking was stopped by the user.")
+                    return
+                for ext in parsed_extensions:
+                    if stop_event and stop_event.is_set():
+                        yield ("stopped", None, "Domain checking was stopped by the user.")
+                        return
                     if variations_checked_count >= SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP:
-                        yield ("system_limit", original_user_keyword, f"Checked {variations_checked_count} variations for the keyword group starting with '{original_user_keyword}'. System limit reached.")
-                        yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
-                    domain_to_check = f"{name_core}.{ext_part}"
-                    if ext_part.startswith(".") and name_core.endswith(ext_part.lstrip(".")): pass
-                    elif ext_part.startswith("."): domain_to_check = f"{name_core}{ext_part}"
-
-                    if exclude_numbers and any(char.isdigit() for char in domain_to_check):
+                        yield (
+                            "system_limit",
+                            original_user_keyword,
+                            f"Checked {variations_checked_count} variations for the keyword group starting with '{original_user_keyword}'. System limit reached.",
+                        )
+                        yield (
+                            "keyword_group_summary",
+                            original_user_keyword,
+                            {"total_checked": variations_checked_count, "available_found": available_found_count},
+                        )
+                        return
+                    domain_to_check = _build_domain(prefix, kw_variant, suffix, ext, before_joiner, after_joiner)
+                    if not domain_to_check:
+                        continue
+                    name_core = domain_to_check.split('.')[0]
+                    if exclude_numbers and any(ch.isdigit() for ch in domain_to_check):
                         continue
                     if max_chars > 0 and len(name_core) > max_chars:
                         continue
-
                     variations_checked_count += 1
-                    is_avail = False
-                    status_msg = "Error: Check not performed."
-                    price = 0
-
-                    if can_use_live_check:
-                        time.sleep(0.2) # Further reduced delay for rate limiting
-                        is_avail, status_msg, price = is_domain_available(domain_to_check, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox)
-                    else:
-                        if registrar_choice == "Namecheap API": # Credentials were missing
-                            status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
-                        # For "Default Mock" or any other non-Namecheap API choice, or if Namecheap creds were missing.
-                        is_avail, mock_status_detail, price = simple_mock_domain_check(domain_to_check, expired=expired, pending_delete=pending_delete)
-                        if "Error: Namecheap API selected" in status_msg: # Keep the error if it was a creds issue
-                             status_msg = f"{mock_status_detail} (Fallback from: {status_msg})"
-                        else: # Just use the mock status for other registrars
-                             status_msg = f"{mock_status_detail} ({registrar_choice})"
-
-                    if price < min_price or price > max_price:
+                    result = _check_availability(
+                        domain_to_check,
+                        registrar_choice,
+                        can_use_live_check,
+                        nc_api_key,
+                        nc_api_user,
+                        nc_client_ip,
+                        nc_use_sandbox,
+                        nc_affiliate_id,
+                        expired,
+                        pending_delete,
+                        min_price,
+                        max_price,
+                    )
+                    if result is None:
                         continue
-
+                    domain_checked, is_avail, status_msg, search_url, buy_url = result
                     if is_avail:
                         available_found_count += 1
-                        # Construct affiliate URLs if registrar is Namecheap and affiliate ID is present
-                        search_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}"
-                        buy_url = f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain_to_check}&affid={nc_affiliate_id}&action=addtocart"
-                        yield (domain_to_check, True, f"{status_msg} - ${price:.2f}", search_url, buy_url)
+                        yield (domain_checked, True, status_msg, search_url, buy_url)
                         if max_available_to_find > 0 and available_found_count >= max_available_to_find:
-                            yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count}); return
+                            yield (
+                                "keyword_group_summary",
+                                original_user_keyword,
+                                {"total_checked": variations_checked_count, "available_found": available_found_count},
+                            )
+                            return
                     else:
-                        yield (domain_to_check, False, f"{status_msg} - ${price:.2f}", "", "")
+                        yield (domain_checked, False, status_msg, "", "")
 
-    yield ("keyword_group_summary", original_user_keyword, {"total_checked": variations_checked_count, "available_found": available_found_count})
+
+    yield (
+        "keyword_group_summary",
+        original_user_keyword,
+        {"total_checked": variations_checked_count, "available_found": available_found_count},
+    )
 
 def send_email(sender_email_addr, sender_password, recipient_email_addr,
                subject, body, smtp_server_host, smtp_server_port=465):
