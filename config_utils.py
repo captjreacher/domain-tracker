@@ -3,8 +3,6 @@ import json
 import os
 import logging
 
-logger = logging.getLogger(__name__)
-
 # Default path for configuration file
 CONFIG_FILE_PATH = "config.json"
 SECRETS_FILE_PATH = "secrets.json"
