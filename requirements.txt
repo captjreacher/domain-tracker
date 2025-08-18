@@ -2,4 +2,4 @@ customtkinter
 requests
 Pillow
 setuptools
-supabase
+openai
