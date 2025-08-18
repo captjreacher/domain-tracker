@@ -1,6 +1,9 @@
 import customtkinter as ctk
 from tkinter import simpledialog, messagebox
 import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 class PrintWindow(ctk.CTkToplevel):
     def __init__(self, master, data_to_print):
