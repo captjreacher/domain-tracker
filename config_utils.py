@@ -18,7 +18,8 @@ DEFAULT_CONFIG = {
     "namecheap_api_key": "",
     "namecheap_api_username": "",
     "namecheap_client_ip": "",
-    "namecheap_use_sandbox": True
+    "namecheap_use_sandbox": True,
+    "namecheap_affiliate_id": ""
   }
 }
 

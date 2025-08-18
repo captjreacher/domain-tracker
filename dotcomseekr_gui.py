@@ -4,9 +4,11 @@
 try:
     from settings_window import SettingsWindow
     from help_window import HelpWindow
+    from print_window import PrintWindow
 except ImportError as e:
-    SettingsWindow = None # Placeholder if import fails
+    SettingsWindow = None
     HelpWindow = None
+    PrintWindow = None
     print(f"Error importing window class: {e}")
 
 import customtkinter
@@ -16,9 +18,8 @@ import threading
 import queue
 from PIL import Image
 import os
+import webbrowser
 
-print(f"DEBUG_GUI: dotcomseekr_gui.py started. CWD: {os.getcwd()}")
-print(f"DEBUG_GUI: config_utils.CONFIG_FILE_PATH is {os.path.abspath(C_CONFIG_FILE_PATH)}")
 
 # --- Tooltip Helper Class ---
 class Tooltip:
@@ -56,15 +57,16 @@ app = customtkinter.CTk()
 
 # --- Custom Font Definition (with fallback) ---
 try:
-    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=10, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
 except Exception as e:
     print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
-    powered_by_font = customtkinter.CTkFont(family="Arial", size=9, weight="bold")
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
 # --- Global Panel State ---
 is_left_panel_collapsed = False
 collapse_expand_button = None
+demo_label = None
 
 # Set window title
 app.title("DotcomSeekr")
@@ -249,10 +251,12 @@ print_button.pack(side="left", padx=5, pady=5)
 # Logo (master is bottom_controls_area, on the right)
 logo_label = customtkinter.CTkLabel(master=bottom_controls_area, text="")
 script_dir = os.path.dirname(os.path.abspath(__file__))
-LOGO_FILE_PATH = os.path.join(script_dir, "dotcomseekr logo.ico")
+LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
 try:
     print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}")
     logo_image_pil = Image.open(LOGO_FILE_PATH)
+
+    # Resize the logo to 150px width, maintaining aspect ratio
     original_width, original_height = logo_image_pil.size
     aspect_ratio = original_height / original_width
     # Double the previous size (which was 0.25 * TARGET_PANEL_WIDTH)
@@ -383,7 +387,8 @@ def display_formatted_result(domain_name, is_available, status_msg): # Keep as i
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str, # Keep as is
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               results_queue, stop_event):
+                               nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
+                               min_price, max_price, expired, pending_delete):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -412,7 +417,9 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
-                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox):
+                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
+                nc_affiliate_id=nc_affiliate_id, exclude_numbers=exclude_numbers, max_chars=max_chars,
+                min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
                     _, _, stats_dict = item_from_backend
@@ -447,8 +454,10 @@ def process_results_queue(results_queue): # Keep as is
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status = data
-            if not (show_only_available and not available): display_formatted_result(domain, available, status)
+            domain, available, status, search_url, buy_url = data
+            results_data.append(data)
+            if not (show_only_available and not available):
+                display_formatted_result(domain, available, status, search_url, buy_url)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
@@ -461,7 +470,6 @@ def process_results_queue(results_queue): # Keep as is
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
-            print("\n" + summary_message + "\n")
         app.after(100, process_results_queue, results_queue)
     except queue.Empty: app.after(100, process_results_queue, results_queue)
     except Exception as e:
@@ -470,6 +478,7 @@ def process_results_queue(results_queue): # Keep as is
 
 def start_domain_checks_command(): # Keep as is
     log_message("Starting domain checks...")
+    results_data.clear()
     prefixes_str = entry_prefixes.get()
     keywords_str = entry_keywords.get()
     tlds_str = entry_tlds.get()
@@ -510,5 +519,7 @@ def stop_domain_checks_command(): # Keep as is
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
+
+log_message("Welcome to DotcomSeekr! Please configure your Namecheap API credentials in the Settings menu for live domain checks.", "warning_message")
 
 app.mainloop()
