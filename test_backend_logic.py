@@ -26,6 +26,7 @@ class TestBackendLogic(unittest.TestCase):
                     domain, available, status, search_url, buy_url = item
                     generated_domains.append(domain)
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
+        self.assertTrue(any("check_domain: registrar_choice" in message for message in log.output))
 
     def test_empty_inputs(self):
         """Test behavior with empty strings for prefixes, suffixes, and default extensions."""
@@ -48,7 +49,7 @@ class TestBackendLogic(unittest.TestCase):
         suffixes = ""
         extensions = "com,net,org,dev,io,ai,co,uk"
         max_to_find = 3
-        mock_config = {'user_preferences': {'demo_account': False}}
+        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
         with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)), \
              patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
@@ -63,7 +64,7 @@ class TestBackendLogic(unittest.TestCase):
         base = "syslimit"
         suffixes = ",".join([f"s{i}" for i in range(10)])
         extensions = "com,net,org,io,ai,dev"
-        mock_config = {'user_preferences': {'demo_account': False}}
+        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
         with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(False, "Taken (Mock)", 10.0)):
             results = list(check_domain(prefixes, base, suffixes, extensions, config=mock_config))
@@ -79,7 +80,7 @@ class TestBackendLogic(unittest.TestCase):
         extensions = "com,net,org"
         stop_event = threading.Event()
         stop_event.set()
-        mock_config = {'user_preferences': {'demo_account': False}}
+        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
         results = list(check_domain(prefixes, base, suffixes, extensions, stop_event=stop_event, config=mock_config))
 
@@ -90,7 +91,17 @@ class TestBackendLogic(unittest.TestCase):
         """Test that affiliate URLs are generated correctly."""
         base = "affiliate"
         affiliate_id = "test-affiliate"
-        mock_config = {'user_preferences': {'demo_account': False}}
+        mock_config = {'user_preferences': {'demo_account': False},
+                       'registrars': [{
+                           'name': 'Namecheap API',
+                           'api_key': 'dummy',
+                           'api_user': 'dummy',
+                           'client_ip': 'dummy',
+                           'use_sandbox': True,
+                           'affiliate_id': affiliate_id,
+                           'search_url_template': "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}",
+                           'purchase_url_template': "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}&action=addtocart"
+                       }]}
 
         with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)):
             results = list(check_domain(
@@ -100,17 +111,38 @@ class TestBackendLogic(unittest.TestCase):
                 nc_affiliate_id=affiliate_id,
                 config=mock_config
             ))
-
         domain_result = next((item for item in results if item[0] == "affiliate.com"), None)
         self.assertIsNotNone(domain_result, "Domain result not found in generator output.")
 
-        domain, available, status, search_url, buy_url = domain_result
+        domain, available, status, registrar_name = domain_result
         self.assertTrue(available)
-        self.assertIn(affiliate_id, search_url)
-        self.assertIn("affiliate.com", search_url)
+        buy_url = namecheap_registrar.purchase_url(domain, mock_config['registrars'][0])
         self.assertIn(affiliate_id, buy_url)
         self.assertIn("affiliate.com", buy_url)
         self.assertIn("action=addtocart", buy_url)
+
+    def test_godaddy_purchase_url_generation(self):
+        base = "godaddy"
+        mock_config = {'user_preferences': {'demo_account': False},
+                       'registrars': [{
+                           'name': 'GoDaddy',
+                           'search_url_template': 'https://www.godaddy.com/domainsearch/find?domainToCheck={domain}',
+                           'purchase_url_template': 'https://www.godaddy.com/domainsearch/buy?domainToCheck={domain}'
+                       }]}
+
+        original_check = godaddy_registrar.check
+        godaddy_registrar.check = lambda domain, config, **kwargs: (True, "Available", 10.0)
+
+        results = list(check_domain("", base, "", "com", registrar_choice="GoDaddy", config=mock_config))
+
+        godaddy_registrar.check = original_check
+
+        domain_result = next((item for item in results if item[0] == "godaddy.com"), None)
+        self.assertIsNotNone(domain_result)
+        domain, available, status, registrar_name = domain_result
+        self.assertTrue(available)
+        buy_url = godaddy_registrar.purchase_url(domain, mock_config['registrars'][0])
+        self.assertIn("godaddy.com", buy_url)
 
 if __name__ == '__main__':
     unittest.main()

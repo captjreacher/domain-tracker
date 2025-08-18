@@ -15,6 +15,11 @@ A desktop application to check domain name availability with various TLDs and su
 *   "Smart" keyword variations (vowel swaps, common appends, basic wildcard '*' support).
 *   Joiner character option for domain name parts.
 *   Affiliate links for Namecheap to support the developer.
+*   Optional AI‑generated prefixes and suffixes for creative domain suggestions.
+
+## Versioning
+
+DotcomSeekr follows Semantic Versioning. The current release number is stored in the `VERSION` file and should be referenced when building executables or distributing the app.
 
 ## Prerequisites
 
@@ -32,12 +37,26 @@ A desktop application to check domain name availability with various TLDs and su
     ```
 
 2.  **Install Dependencies**:
-    The primary external dependency is CustomTkinter. Install it using pip:
+    Install the pinned dependencies using the provided requirements file:
     ```bash
-    pip install customtkinter
-    pip install requests
+    pip install -r requirements.txt
     ```
+    Currently this installs `customtkinter==5.2.2`, `requests==2.32.4`, `Pillow==11.3.0`, and `setuptools==80.9.0`.
+    If you already have a virtual environment, recreate it or reinstall dependencies after pulling changes so these versions are used.
     (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
+
+## Developer Quick Start
+
+To quickly launch the app for development, use the provided scripts which optionally install dependencies before running.
+
+- **Unix/macOS**:
+  ```bash
+  ./start_dev.sh
+  ```
+- **Windows**:
+  ```
+  start_dev.bat
+  ```
 
 ## Running the Application
 
@@ -96,3 +115,11 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 *   `.gitignore`: Specifies intentionally untracked files that Git should ignore.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
+
+## User Management (Supabase)
+
+The project includes an optional Supabase-backed user-management helper in
+`supabase_user_management.py`.  Configure your Supabase project URL and anon
+key in `config.json` under `user_preferences` to enable role-based sign-up,
+profile storage, and user preference handling with up to five permission
+levels.
