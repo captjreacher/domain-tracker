@@ -30,6 +30,7 @@ class TestBackendLogic(unittest.TestCase):
 
         mock_registrar.check = original_check
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
+        self.assertTrue(any("check_domain: registrar_choice" in message for message in log.output))
 
     def test_empty_inputs(self):
         """Test behavior with empty strings for prefixes, suffixes, and default extensions."""
