@@ -18,8 +18,7 @@ except ImportError as e:
 
 import customtkinter
 from backend_logic import check_domain
-from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
-from registrars import get_registrar
+from config_utils import load_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
 import threading
 import queue
 from PIL import Image
@@ -54,6 +53,71 @@ class Tooltip:
         if self.tooltip_label is not None and self.tooltip_label.winfo_exists():
             self.tooltip_label.destroy()
             self.tooltip_label = None
+
+# Set appearance mode and default color theme
+customtkinter.set_appearance_mode("dark")
+customtkinter.set_default_color_theme("dark-blue")
+
+# Create the main application window
+app = customtkinter.CTk()
+
+# --- Custom Font Definition (with fallback) ---
+try:
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
+except Exception as e:
+    print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
+widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
+
+# --- Global Panel State ---
+is_left_panel_collapsed = False
+collapse_expand_button = None
+demo_label = None
+
+# Set window title
+app.title("DotcomSeekr")
+app.geometry("700x750")
+app.configure(fg_color="#000000")
+
+# --- Initialize window attributes ---
+app.settings_window = None
+app.help_window = None
+app.stop_event = None
+app.joiner_var = customtkinter.StringVar(master=app, value="n/a")
+app.joiner_before_var = customtkinter.IntVar(master=app, value=0)
+app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
+app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
+
+# --- Load Configuration ---
+config_data, load_status_message = load_config(path=C_CONFIG_FILE_PATH)
+# Ensure registrar_names is populated before creating combobox_registrar
+registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
+if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+
+
+num_domains_presets_raw = config_data.get('num_domains_presets', [])
+num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]
+if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Fallback if empty or malformed
+
+# Determine default_num_domains_value based on config, ensuring it's a string for the Entry widget
+default_num_domains_value_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
+default_num_domains_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
+
+if default_num_domains_label_from_prefs: # Label has priority
+    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_num_domains_label_from_prefs), None)
+    if limit_obj:
+        default_num_domains_value = str(limit_obj.get('value', 10))
+    elif default_num_domains_value_from_prefs is not None: # Fallback to direct value if label is invalid
+        default_num_domains_value = str(default_num_domains_value_from_prefs)
+    else: # Ultimate fallback
+        default_num_domains_value = "10"
+elif default_num_domains_value_from_prefs is not None: # No label, but direct value exists
+    default_num_domains_value = str(default_num_domains_value_from_prefs)
+elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]: # Fallback to first preset's value
+    default_num_domains_value = str(num_domains_presets_raw[0].get('value', 10))
+else: # Ultimate fallback if presets are empty or malformed
+    default_num_domains_value = "10"
 
 
 app = None
@@ -105,7 +169,8 @@ def open_settings_window():
             app.wait_window(current_settings_window)
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
                 log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
-                config_data, reload_status_message = load_config()
+
+                config_data, reload_status_message = load_config(path=C_CONFIG_FILE_PATH)  # This reassigns the global config_data
                 if reload_status_message: log_message(reload_status_message, "error_domain")
 
                 # Update registrar combobox values, selection and state

@@ -5,6 +5,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Default path for configuration file
 CONFIG_FILE_PATH = "config.json"
 SECRETS_FILE_PATH = "secrets.json"
 
@@ -44,59 +45,41 @@ DEFAULT_CONFIG = {
   }
 }
 
+def load_config(path: str = CONFIG_FILE_PATH):
+    """Loads configuration from ``path``.
 
-def apply_external_credentials(config_data):
-    """Override credential fields with environment variables or values from SECRETS_FILE_PATH."""
-    prefs = config_data.get("user_preferences", {})
+    Parameters
+    ----------
+    path: str, optional
+        Path to the configuration file. Defaults to ``CONFIG_FILE_PATH``.
 
-    env_map = {
-        "namecheap_api_key": os.getenv("NAMECHEAP_API_KEY"),
-        "namecheap_api_username": os.getenv("NAMECHEAP_API_USERNAME"),
-        "namecheap_client_ip": os.getenv("NAMECHEAP_CLIENT_IP"),
-    }
-
-    for key, value in env_map.items():
-        if value:
-            prefs[key] = value
-
-    missing = [k for k, v in env_map.items() if not v]
-    if missing and os.path.exists(SECRETS_FILE_PATH):
-        try:
-            with open(SECRETS_FILE_PATH, "r") as f:
-                secrets = json.load(f)
-            for key in missing:
-                if key in secrets:
-                    prefs[key] = secrets[key]
-        except Exception as e:
-            print(f"Error loading secrets from {SECRETS_FILE_PATH}: {e}")
-
-    config_data["user_preferences"] = prefs
-
-def load_config():
-    """Loads configuration from CONFIG_FILE_PATH.
-    Returns a tuple: (config_data, status_message).
-    status_message is None if successful, or an error/warning string if issues occurred.
+    Returns
+    -------
+    tuple
+        (config_data, status_message). ``status_message`` is ``None`` if
+        successful, or an error/warning string if issues occurred.
     """
-    logger.debug("load_config called. CWD: %s", os.getcwd())
-    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
-    logger.debug("load_config - Effective CONFIG_FILE_PATH: %s", absolute_config_path)
+    print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(path)
+    print(f"DEBUG_CONFIG: load_config - Effective CONFIG_FILE_PATH: {absolute_config_path}")
     status_message = None
     try:
-        if not os.path.exists(CONFIG_FILE_PATH):
+        if not os.path.exists(path):
             status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
-            logger.debug("load_config - %s NOT found. Will create with default settings.", absolute_config_path)
-            save_config(DEFAULT_CONFIG) # Create with defaults if not exists
+            print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
+            save_config(DEFAULT_CONFIG, path=path)  # Create with defaults if not exists
             return DEFAULT_CONFIG, status_message
 
         logger.debug("load_config - %s exists. Reading...", absolute_config_path)
         try:
-            with open(CONFIG_FILE_PATH, 'r') as f_raw:
+            with open(path, 'r') as f_raw:
                 raw_content = f_raw.read()
-            logger.debug("load_config - Raw content of %s (first 500 chars):\n%s", absolute_config_path, raw_content[:500])
+            print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
+logger.debug("load_config - Raw content of %s (first 500 chars):\n%s", absolute_config_path, raw_content[:500])
         except Exception as e_read:
             logger.error("load_config - Error reading raw file content: %s", e_read)
 
-        with open(CONFIG_FILE_PATH, 'r') as f:
+        with open(path, 'r') as f:
             config_data = json.load(f)
 
         # Basic validation and merging with defaults for missing keys
@@ -149,8 +132,10 @@ def load_config():
         logger.error(status_message)
         return DEFAULT_CONFIG, status_message
     except json.JSONDecodeError as e:
-        status_message = f"Error: Could not decode JSON from {CONFIG_FILE_PATH}. File may be corrupted. Using default settings. Details: {e}"
-        logger.error(status_message)
+        status_message = (
+            f"Error: Could not decode JSON from {path}. File may be corrupted. Using default settings. Details: {e}"
+        )
+        print(status_message)
         return DEFAULT_CONFIG, status_message
     except Exception as e:
         status_message = f"An unexpected error occurred while loading config: {e}. Using default settings."
@@ -158,18 +143,20 @@ def load_config():
         return DEFAULT_CONFIG, status_message
 
 
-def save_config(data):
-    """Saves the given data to CONFIG_FILE_PATH as JSON."""
-    logger.debug("save_config called. CWD: %s", os.getcwd())
-    absolute_config_path = os.path.abspath(CONFIG_FILE_PATH)
-    logger.debug("save_config - Attempting to save to: %s", absolute_config_path)
-    logger.debug("save_config - Data for user_preferences: %s", data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE'))
+def save_config(data, path: str = CONFIG_FILE_PATH):
+    """Saves the given data to ``path`` as JSON."""
+    print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
+    absolute_config_path = os.path.abspath(path)
+    print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
+    print(
+        f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}"
+    )
     try:
-        with open(CONFIG_FILE_PATH, 'w') as f:
+        with open(path, 'w') as f:
             json.dump(data, f, indent=2)
-        # print(f"Configuration saved to {CONFIG_FILE_PATH}") # Original debug print, removed per new spec
+        # print(f"Configuration saved to {path}") # Original debug print, removed per new spec
     except Exception as e:
-        logger.error("Error saving configuration to %s: %s", absolute_config_path, e)
+        print(f"Error saving configuration to {absolute_config_path}: {e}")  # Used absolute_config_path here
 
 if __name__ == '__main__':
     # Test functions
