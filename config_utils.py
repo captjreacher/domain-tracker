@@ -9,8 +9,26 @@ CONFIG_FILE_PATH = "config.json"
 
 DEFAULT_CONFIG = {
   "registrars": [
-    {"name": "Default Mock", "api_mock_url": "https://api.example.com/check?domain="},
-    {"name": "Namecheap API", "api_mock_url": "LIVE"} # Identifier for live API
+    {
+      "name": "Default Mock",
+      "search_url_template": "https://api.example.com/search?domain={domain}",
+      "purchase_url_template": "https://api.example.com/buy?domain={domain}"
+    },
+    {
+      "name": "Namecheap API",
+      "api_key": "",
+      "api_user": "",
+      "client_ip": "",
+      "use_sandbox": True,
+      "affiliate_id": "",
+      "search_url_template": "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}",
+      "purchase_url_template": "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}&action=addtocart"
+    },
+    {
+      "name": "GoDaddy",
+      "search_url_template": "https://www.godaddy.com/domainsearch/find?domainToCheck={domain}",
+      "purchase_url_template": "https://www.godaddy.com/domainsearch/buy?domainToCheck={domain}"
+    }
   ],
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
@@ -21,13 +39,7 @@ DEFAULT_CONFIG = {
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "",
-    "namecheap_api_username": "",
-    "namecheap_client_ip": "",
-    "namecheap_use_sandbox": True,
-    "namecheap_affiliate_id": "",
-    "supabase_url": "",
-    "supabase_anon_key": ""
+    "demo_account": False
   }
 }
 
