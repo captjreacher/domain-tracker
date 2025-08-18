@@ -1,9 +1,8 @@
 import unittest
 import threading
+from unittest.mock import patch
 from backend_logic import check_domain, SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP
-import registrars.mock_registrar as mock_registrar
-import registrars.namecheap as namecheap_registrar
-import registrars.godaddy as godaddy_registrar
+import backend_logic as backend_logic_module
 
 # Helper to count items in a generator
 def count_gen_items(gen):
@@ -19,16 +18,13 @@ class TestBackendLogic(unittest.TestCase):
         extensions = "com,net"
         expected_domains = ["preexamplesuf.com", "preexamplesuf.net"]
         generated_domains = []
-        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
-        original_check = mock_registrar.check
-        mock_registrar.check = lambda domain, config, **kwargs: (True, "Available (Mock)", 10.0)
-
-        for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
-            if item[0] != "keyword_group_summary":
-                domain = item[0]
-                generated_domains.append(domain)
-
-        mock_registrar.check = original_check
+        mock_config = {'user_preferences': {'demo_account': False}}
+        # Mock the check function to avoid actual lookups
+        with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
+            for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
+                if item[0] != "keyword_group_summary":
+                    domain, available, status, search_url, buy_url = item
+                    generated_domains.append(domain)
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
         self.assertTrue(any("check_domain: registrar_choice" in message for message in log.output))
 
@@ -37,24 +33,17 @@ class TestBackendLogic(unittest.TestCase):
         base = "test"
         extensions = "org"
         expected_domains = ["test.org"]
-        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
-        original_check = mock_registrar.check
-        mock_registrar.check = lambda domain, config, **kwargs: (True, "Available (Mock)", 10.0)
+        mock_config = {'user_preferences': {'demo_account': False}}
+        with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
+            generated_domains = [item[0] for item in check_domain("", base, "", extensions, config=mock_config) if item[0] != "keyword_group_summary"]
+            self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
 
-        generated_domains = [item[0] for item in check_domain("", base, "", extensions, config=mock_config) if item[0] != "keyword_group_summary"]
-        self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
-
-        expected_domains_default_ext = ["test.com", "test.net", "test.org"]
-        generated_domains_default_ext = [item[0] for item in check_domain("", base, "", "", config=mock_config) if item[0] != "keyword_group_summary"]
-        self.assertListEqual(sorted(generated_domains_default_ext), sorted(expected_domains_default_ext))
-
-        mock_registrar.check = original_check
+            expected_domains_default_ext = ["test.com", "test.net", "test.org"]
+            generated_domains_default_ext = [item[0] for item in check_domain("", base, "", "", config=mock_config) if item[0] != "keyword_group_summary"]
+            self.assertListEqual(sorted(generated_domains_default_ext), sorted(expected_domains_default_ext))
 
     def test_max_available_to_find_limit(self):
         """Test that check_domain stops after finding max_available_to_find domains."""
-        original_check = mock_registrar.check
-        mock_registrar.check = lambda domain, config, **kwargs: (True, "Available (Mock)", 10.0)
-
         prefixes = ""
         base = "limittest"
         suffixes = ""
@@ -62,12 +51,12 @@ class TestBackendLogic(unittest.TestCase):
         max_to_find = 3
         mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
-        results = list(check_domain(prefixes, base, suffixes, extensions, max_available_to_find=max_to_find, config=mock_config))
+        with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)), \
+             patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
+            results = list(check_domain(prefixes, base, suffixes, extensions, max_available_to_find=max_to_find, config=mock_config))
 
         available_domains_found = [item for item in results if item[0] != "keyword_group_summary" and item[1]]
         self.assertEqual(len(available_domains_found), max_to_find)
-
-        mock_registrar.check = original_check
 
     def test_system_max_variations_limit(self):
         """Test that check_domain stops after SYSTEM_MAX_VARIATIONS_PER_KEYWORD."""
@@ -77,15 +66,11 @@ class TestBackendLogic(unittest.TestCase):
         extensions = "com,net,org,io,ai,dev"
         mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
-        original_check = mock_registrar.check
-        mock_registrar.check = lambda domain, config, **kwargs: (False, "Taken (Mock)", 10.0)
-
-        results = list(check_domain(prefixes, base, suffixes, extensions, config=mock_config))
+        with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(False, "Taken (Mock)", 10.0)):
+            results = list(check_domain(prefixes, base, suffixes, extensions, config=mock_config))
 
         limit_message_received = any(item[0] == "system_limit" for item in results)
         self.assertTrue(limit_message_received, "System limit message was not received.")
-
-        mock_registrar.check = original_check
 
     def test_stop_event(self):
         """Test that check_domain stops when the stop_event is set."""
@@ -118,13 +103,14 @@ class TestBackendLogic(unittest.TestCase):
                            'purchase_url_template': "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}&action=addtocart"
                        }]}
 
-        original_check = namecheap_registrar.check
-        namecheap_registrar.check = lambda domain, config, **kwargs: (True, "Available", 10.0)
-
-        results = list(check_domain("", base, "", "com", registrar_choice="Namecheap API", config=mock_config))
-
-        namecheap_registrar.check = original_check
-
+        with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)):
+            results = list(check_domain(
+                "", base, "", "com",
+                registrar_choice="Namecheap API",
+                nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
+                nc_affiliate_id=affiliate_id,
+                config=mock_config
+            ))
         domain_result = next((item for item in results if item[0] == "affiliate.com"), None)
         self.assertIsNotNone(domain_result, "Domain result not found in generator output.")
 
