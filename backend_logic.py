@@ -5,6 +5,7 @@ from email.mime.text import MIMEText
 import re
 import requests
 import xml.etree.ElementTree as ET
+from registrars import get_registrar
 
 # Wildcard Replacement Lists
 PREFIX_WILDCARD_COMMON_STRINGS = [
@@ -42,10 +43,10 @@ def simple_mock_domain_check(domain_name, expired=False, pending_delete=False):
 def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox):
     """
     Checks domain availability using Namecheap API.
-    Returns a tuple (available, status_message).
+    Returns a tuple (available, status_message, price).
     """
     if not all([nc_api_key, nc_api_user, nc_client_ip, domain_name]):
-        return (False, "Error: Missing API credentials or domain for live check.")
+        return (False, "Error: Missing API credentials or domain for live check.", 0)
 
     if nc_use_sandbox:
         api_endpoint = "https://api.sandbox.namecheap.com/xml.response"
@@ -71,13 +72,10 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
             for err in api_errors:
                 if err.text is not None:
                     error_messages.append(err.text)
-                    # Check for specific error 1011150
                     if err.get("Number") == "1011150":
-                        # Try to extract the detected IP from the error message
-                        # Example message: "Invalid request IP: XX.XX.XX.XX"
                         match = re.search(r"Invalid request IP: ([\d\.]+)", err.text)
                         detected_ip_by_namecheap = match.group(1) if match else "unknown"
-                        user_configured_ip = nc_client_ip # From function params
+                        user_configured_ip = nc_client_ip
                         custom_error_msg = (
                             f"Error: Namecheap API - Invalid request IP. "
                             f"Namecheap rejected the request because it came from IP: {detected_ip_by_namecheap}. "
@@ -86,23 +84,21 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
                             f"is whitelisted in your Namecheap API settings, and that 'namecheap_client_ip' in your "
                             f"config.json matches this whitelisted IP."
                         )
-                        return (False, custom_error_msg)
-            return (False, f"Error: API - {', '.join(error_messages)}")
+                        return (False, custom_error_msg, 0)
+            return (False, f"Error: API - {', '.join(error_messages)}", 0)
 
         command_response = root.find("namecheap:CommandResponse", ns)
         if command_response is None:
-            return (False, "Error: Invalid API response (CommandResponse missing).")
+            return (False, "Error: Invalid API response (CommandResponse missing).", 0)
 
         domain_check_result = command_response.find(f".//namecheap:DomainCheckResult[@Domain='{domain_name}']", ns)
 
         if domain_check_result is None:
             api_status_attr = root.get('Status', 'UNKNOWN')
             if api_status_attr == "ERROR" and not api_errors:
-                 return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).")
-            return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}")
+                 return (False, f"Error: API returned Status='ERROR' for {domain_name} (no specific error text provided by API).", 0)
+            return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}", 0)
 
-        # Debug lines removed.
-        # The fix is to use .get("Available") instead of .get("IsAvailable")
         is_avail_str = domain_check_result.get("Available")
         price = round(random.uniform(5, 100), 2)
 
@@ -127,13 +123,8 @@ COMMON_WILDCARD_WORDS = [
 ]
 
 def generate_smart_keyword_variations(base_keyword):
-    # Ensure base_keyword is a string, handle if None or other types are passed unexpectedly
     if not isinstance(base_keyword, str):
-        # Or raise an error, or return empty list, depending on desired strictness
         return []
-    # Temporarily simplified to focus on prefix/suffix wildcard logic.
-    # It no longer processes '*' for base_keywords itself,
-    # nor does it do vowel swaps or other appends.
     return [base_keyword.strip()] if base_keyword.strip() else []
 
 
@@ -242,7 +233,6 @@ def _check_availability(domain, registrar_choice, can_use_live_check,
 def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                  max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
                  joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 nc_api_key="", nc_api_user="", nc_client_ip="", nc_use_sandbox=True, nc_affiliate_id="",
                  exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
@@ -264,9 +254,8 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
     can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
     is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
     if is_demo_mode:
-        can_use_live_check = False
         registrar_choice = "Default Mock"
-        print("DEBUG: Demo mode is active. Forcing use of mock domain checker.")
+        logger.debug("Demo mode is active. Forcing use of mock domain checker.")
 
     before_joiner = after_joiner = ""
     if joiner_char != "n/a" and joiner_char.strip():
@@ -347,6 +336,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                             return
                     else:
                         yield (domain_checked, False, status_msg, "", "")
+
 
     yield (
         "keyword_group_summary",
