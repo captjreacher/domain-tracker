@@ -1,10 +1,13 @@
 import customtkinter
 from config_utils import load_config
+import logging
+
+logger = logging.getLogger(__name__)
 
 class HelpWindow(customtkinter.CTkToplevel):
     def __init__(self, master, *args, **kwargs):
         super().__init__(master, *args, **kwargs)
-        print("DEBUG: HelpWindow __init__ started")
+        logger.debug("HelpWindow __init__ started")
         self.title("Help/FAQ")
         self.geometry("700x500")
 
@@ -46,7 +49,7 @@ class HelpWindow(customtkinter.CTkToplevel):
 
                 # Separator (optional)
                 # customtkinter.CTkFrame(scrollable_frame, height=1, fg_color="gray50").pack(fill="x", padx=10, pady=5)
-        print("DEBUG: HelpWindow: FAQs displayed (if any)")
+        logger.debug("HelpWindow: FAQs displayed (if any)")
 
 
         # --- Close Button ---
@@ -55,8 +58,8 @@ class HelpWindow(customtkinter.CTkToplevel):
 
         close_button = customtkinter.CTkButton(close_button_frame, text="Close", command=self.destroy)
         close_button.pack(pady=5, padx=10, anchor="e") # Anchor to the right (east)
-        print("DEBUG: HelpWindow: Close button created")
-        print("DEBUG: HelpWindow __init__ finished successfully")
+        logger.debug("HelpWindow: Close button created")
+        logger.debug("HelpWindow __init__ finished successfully")
 
 
 if __name__ == '__main__':
@@ -67,7 +70,7 @@ if __name__ == '__main__':
     import os
     import json
     if not os.path.exists("config.json"):
-        print("Creating dummy config.json for HelpWindow test...")
+        logger.debug("Creating dummy config.json for HelpWindow test...")
         dummy_config = {
             "faqs": [
                 {"question": "What is this application for?", "answer": "This application helps you check the availability of domain names based on keywords, TLDs, and suffixes."},
