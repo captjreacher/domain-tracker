@@ -104,6 +104,7 @@ class TestConfigUtils(unittest.TestCase):
         self.assertIn("Warning: Key 'tlds_presets' missing", message)
         self.assertIn("Warning: Key 'license_key' missing", message)
         self.assertIn("Config updated with default values", message)
+        self.assertIn("Warning: Key 'user_role' missing", message)
 
 
     def test_save_config(self):
