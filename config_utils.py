@@ -3,6 +3,9 @@ import json
 import os
 import logging
 
+# Module-level logger
+logger = logging.getLogger(__name__)
+
 # Default path for configuration file
 CONFIG_FILE_PATH = "config.json"
 SECRETS_FILE_PATH = "secrets.json"
@@ -43,6 +46,37 @@ DEFAULT_CONFIG = {
   }
 }
 
+
+def apply_external_credentials(config_data):
+    """Override config values from environment variables or a secrets file.
+
+    This helper is intentionally lightweight so that unit tests can run
+    without requiring the actual ``supabase`` or other third-party packages.
+    Only a subset of keys are currently supported and unknown keys are
+    ignored silently.
+    """
+
+    # Load secrets from ``secrets.json`` if it exists
+    try:
+        if os.path.exists(SECRETS_FILE_PATH):
+            with open(SECRETS_FILE_PATH, "r") as f:
+                secrets = json.load(f)
+        else:
+            secrets = {}
+    except Exception as e:  # pragma: no cover - extremely rare
+        logger.error("apply_external_credentials - Error reading secrets file: %s", e)
+        secrets = {}
+
+    # Apply credentials for Namecheap registrar
+    for registrar in config_data.get("registrars", []):
+        if registrar.get("name") == "Namecheap API":
+            registrar["api_key"] = os.getenv("NAMECHEAP_API_KEY", secrets.get("api_key", registrar.get("api_key", "")))
+            registrar["api_user"] = os.getenv("NAMECHEAP_API_USER", secrets.get("api_user", registrar.get("api_user", "")))
+            registrar["client_ip"] = os.getenv(
+                "NAMECHEAP_CLIENT_IP", secrets.get("client_ip", registrar.get("client_ip", ""))
+            )
+    return config_data
+
 def load_config(path: str = CONFIG_FILE_PATH):
     """Loads configuration from ``path``.
 
@@ -65,15 +99,22 @@ def load_config(path: str = CONFIG_FILE_PATH):
         if not os.path.exists(path):
             status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
             print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
-            save_config(DEFAULT_CONFIG, path=path)  # Create with defaults if not exists
-            return DEFAULT_CONFIG, status_message
+            config_copy = apply_external_credentials(json.loads(json.dumps(DEFAULT_CONFIG)))
+            save_config(config_copy, path=path)  # Create with defaults if not exists
+            return config_copy, status_message
 
         logger.debug("load_config - %s exists. Reading...", absolute_config_path)
         try:
             with open(path, 'r') as f_raw:
                 raw_content = f_raw.read()
-            print(f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}")
-logger.debug("load_config - Raw content of %s (first 500 chars):\n%s", absolute_config_path, raw_content[:500])
+            print(
+                f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}"
+            )
+            logger.debug(
+                "load_config - Raw content of %s (first 500 chars):\n%s",
+                absolute_config_path,
+                raw_content[:500],
+            )
         except Exception as e_read:
             logger.error("load_config - Error reading raw file content: %s", e_read)
 

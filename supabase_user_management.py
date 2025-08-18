@@ -18,7 +18,13 @@ Supabase exceptions as needed.
 
 from typing import Any, Dict
 
-from supabase import Client, create_client
+try:  # pragma: no cover - behaviour tested via patching in unit tests
+    from supabase import Client, create_client
+except Exception:  # If the supabase library isn't installed
+    Client = Any  # type: ignore
+
+    def create_client(*args, **kwargs):  # type: ignore
+        raise ModuleNotFoundError("supabase package is not installed")
 
 
 MAX_ROLE_LEVEL = 5
