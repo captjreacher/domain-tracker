@@ -37,11 +37,12 @@ DotcomSeekr follows Semantic Versioning. The current release number is stored in
     ```
 
 2.  **Install Dependencies**:
-    The primary external dependency is CustomTkinter. Install it using pip:
+    Install the pinned dependencies using the provided requirements file:
     ```bash
-    pip install customtkinter
-    pip install requests
+    pip install -r requirements.txt
     ```
+    Currently this installs `customtkinter==5.2.2`, `requests==2.32.4`, `Pillow==11.3.0`, and `setuptools==80.9.0`.
+    If you already have a virtual environment, recreate it or reinstall dependencies after pulling changes so these versions are used.
     (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
 
 ## Developer Quick Start
