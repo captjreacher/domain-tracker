@@ -15,6 +15,9 @@ DEFAULT_CONFIG = {
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
   "faqs": [{"question": "Default Q", "answer": "Default A"}],
+  # Placeholder for a persisted license key. An empty string indicates
+  # that the application will prompt the user on first run.
+  "license_key": "",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
@@ -22,7 +25,9 @@ DEFAULT_CONFIG = {
     "namecheap_api_username": "",
     "namecheap_client_ip": "",
     "namecheap_use_sandbox": True,
-    "namecheap_affiliate_id": ""
+    "namecheap_affiliate_id": "",
+    "supabase_url": "",
+    "supabase_anon_key": ""
   }
 }
 
