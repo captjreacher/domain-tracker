@@ -16,6 +16,10 @@ A desktop application to check domain name availability with various TLDs and su
 *   Joiner character option for domain name parts.
 *   Affiliate links for Namecheap to support the developer.
 
+## Versioning
+
+DotcomSeekr follows Semantic Versioning. The current release number is stored in the `VERSION` file and should be referenced when building executables or distributing the app.
+
 ## Prerequisites
 
 *   Python 3 (e.g., Python 3.8 or newer recommended)
@@ -38,6 +42,19 @@ A desktop application to check domain name availability with various TLDs and su
     pip install requests
     ```
     (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
+
+## Developer Quick Start
+
+To quickly launch the app for development, use the provided scripts which optionally install dependencies before running.
+
+- **Unix/macOS**:
+  ```bash
+  ./start_dev.sh
+  ```
+- **Windows**:
+  ```
+  start_dev.bat
+  ```
 
 ## Running the Application
 
