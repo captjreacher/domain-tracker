@@ -22,13 +22,15 @@ class TestBackendLogic(unittest.TestCase):
         original_simple_check = backend_logic_module.simple_mock_domain_check
         backend_logic_module.simple_mock_domain_check = lambda domain, expired, pending_delete: (True, "Available (Mock)", 10.0)
 
-        for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
-            if item[0] != "keyword_group_summary":
-                domain, available, status, search_url, buy_url = item
-                generated_domains.append(domain)
+        with self.assertLogs('backend_logic', level='DEBUG') as log:
+            for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
+                if item[0] != "keyword_group_summary":
+                    domain, available, status, search_url, buy_url = item
+                    generated_domains.append(domain)
 
         backend_logic_module.simple_mock_domain_check = original_simple_check # Restore
         self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
+        self.assertTrue(any("check_domain: registrar_choice" in message for message in log.output))
 
     def test_empty_inputs(self):
         """Test behavior with empty strings for prefixes, suffixes, and default extensions."""

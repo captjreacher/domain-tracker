@@ -1,15 +1,18 @@
 import customtkinter
 from config_utils import load_config, save_config
+import logging
+
+logger = logging.getLogger(__name__)
 
 class SettingsWindow(customtkinter.CTkToplevel):
     def __init__(self, master, *args, **kwargs):
         super().__init__(master, *args, **kwargs)
-        print("DEBUG: SettingsWindow __init__ started")
+        logger.debug("SettingsWindow __init__ started")
         self.title("Settings")
         self.geometry("700x600")
 
         self.config_data, _ = load_config()
-        print(f"DEBUG_SETTINGS_WIN: __init__ - Loaded self.config_data['user_preferences']: {self.config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING')}")
+        logger.debug("SettingsWindow __init__ - Loaded self.config_data['user_preferences']: %s", self.config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING'))
         self.unsaved_changes = False
         self.settings_saved_successfully = False
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
@@ -32,7 +35,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.new_tld_preset_entry.pack(side="left", padx=(0,5), expand=True)
         customtkinter.CTkButton(add_tld_frame, text="Add TLD Preset", width=120, command=self._add_tld_preset).pack(side="left")
         self._display_tld_presets()
-        print("DEBUG: SettingsWindow: TLD section created")
+        logger.debug("SettingsWindow: TLD section created")
 
         # --- 'Number of Domains to Return' Presets Management ---
         num_section_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
@@ -48,7 +51,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.new_num_value_entry.pack(side="left", padx=(0,5))
         customtkinter.CTkButton(add_num_preset_frame, text="Add Preset", width=100, command=self._add_num_preset).pack(side="left")
         self._display_num_presets()
-        print("DEBUG: SettingsWindow: Number Presets section created")
+        logger.debug("SettingsWindow: Number Presets section created")
 
         # --- Default Preferences & API Settings Section Frame ---
         defaults_and_api_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
@@ -73,7 +76,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.default_num_domains_combobox = customtkinter.CTkComboBox(num_default_frame, values=[], command=self._on_default_num_domains_selected)
         self.default_num_domains_combobox.pack(side="left", expand=True, fill="x")
         self._update_default_preference_comboboxes()
-        print("DEBUG: SettingsWindow: Defaults section created")
+        logger.debug("SettingsWindow: Defaults section created")
 
         # --- Namecheap API Settings (Sub-section of defaults_and_api_frame) ---
         nc_settings_frame = customtkinter.CTkFrame(defaults_and_api_frame, fg_color="transparent")
@@ -107,7 +110,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.nc_use_sandbox_checkbox = customtkinter.CTkCheckBox(nc_sandbox_frame, text="Use Namecheap Sandbox API", variable=self.nc_use_sandbox_var)
         self.nc_use_sandbox_checkbox.pack(side="left", padx=0)
         # Per-field diagnostic prints removed as per subtask instruction to omit them for this pass.
-        print("DEBUG: SettingsWindow: Namecheap API section created")
+        logger.debug("SettingsWindow: Namecheap API section created")
 
         # --- Demo Account Toggle ---
         demo_account_frame = customtkinter.CTkFrame(main_frame, fg_color="transparent")
@@ -123,10 +126,10 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.save_button.pack(side="left", padx=(0,5), expand=True)
         self.close_button = customtkinter.CTkButton(action_buttons_frame, text="Close", command=self.close_window)
         self.close_button.pack(side="right", padx=(5,0), expand=True)
-        print("DEBUG: SettingsWindow: Action Buttons created")
+        logger.debug("SettingsWindow: Action Buttons created")
 
         self.protocol("WM_DELETE_WINDOW", self.on_closing)
-        print("DEBUG: SettingsWindow __init__ finished successfully")
+        logger.debug("SettingsWindow __init__ finished successfully")
 
     def _check_for_unsaved_changes(self):
         if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != self.initial_user_prefs.get('default_tlds_preset'):
@@ -156,14 +159,14 @@ class SettingsWindow(customtkinter.CTkToplevel):
             save_config(self.config_data)
             self.unsaved_changes = False
             self.settings_saved_successfully = True
-            print("Settings saved successfully flag set to True.")
+            logger.debug("Settings saved successfully flag set to True.")
             self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
             feedback_label = customtkinter.CTkLabel(self, text="Settings Saved!", fg_color="green", corner_radius=6)
             feedback_label.place(relx=0.5, rely=0.95, anchor="center")
             feedback_label.after(2000, feedback_label.destroy)
         except Exception as e:
             self.settings_saved_successfully = False
-            print(f"Error saving settings: {e}")
+            logger.error("Error saving settings: %s", e)
             error_label = customtkinter.CTkLabel(self, text=f"Error saving: {e}", text_color="white", fg_color="red", corner_radius=6)
             error_label.place(relx=0.5, rely=0.95, anchor="center")
             error_label.after(3000, error_label.destroy)
@@ -171,7 +174,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
     def close_window(self):
         self._check_for_unsaved_changes()
         if self.unsaved_changes:
-            print("Warning: Unsaved changes in Settings. Closing without prompting to save for now.")
+            logger.warning("Unsaved changes in Settings. Closing without prompting to save for now.")
         self.destroy()
 
     def on_closing(self):
@@ -200,8 +203,10 @@ class SettingsWindow(customtkinter.CTkToplevel):
                 self._display_tld_presets()
                 self._update_default_preference_comboboxes()
                 self.new_tld_preset_entry.delete(0, "end")
-            else: print(f"TLD Preset '{new_preset}' already exists.")
-        else: print("New TLD Preset cannot be empty.")
+            else:
+                logger.info("TLD Preset '%s' already exists.", new_preset)
+        else:
+            logger.info("New TLD Preset cannot be empty.")
 
     def _delete_tld_preset(self, preset_to_delete):
         if preset_to_delete in self.config_data['tlds_presets']:
@@ -211,9 +216,11 @@ class SettingsWindow(customtkinter.CTkToplevel):
             self.unsaved_changes = True
             self._display_tld_presets()
             self._update_default_preference_comboboxes()
-        else: print(f"TLD Preset '{preset_to_delete}' not found for deletion.")
+        else:
+            logger.info("TLD Preset '%s' not found for deletion.", preset_to_delete)
 
-    def _edit_tld_preset(self, preset_to_edit): print(f"TODO: Implement editing for TLD preset: {preset_to_edit}")
+    def _edit_tld_preset(self, preset_to_edit):
+        logger.debug("TODO: Implement editing for TLD preset: %s", preset_to_edit)
 
     def _display_num_presets(self):
         for widget in self.num_presets_scrollable_frame.winfo_children(): widget.destroy()
@@ -234,11 +241,17 @@ class SettingsWindow(customtkinter.CTkToplevel):
     def _add_num_preset(self):
         label = self.new_num_label_entry.get().strip()
         value_str = self.new_num_value_entry.get().strip()
-        if not label or not value_str: print("Label and Value for Number Preset cannot be empty."); return
-        try: value = int(value_str)
-        except ValueError: print("Value for Number Preset must be an integer."); return
+        if not label or not value_str:
+            logger.info("Label and Value for Number Preset cannot be empty.")
+            return
+        try:
+            value = int(value_str)
+        except ValueError:
+            logger.info("Value for Number Preset must be an integer.")
+            return
         if any(p['label'] == label for p in self.config_data['num_domains_presets']):
-            print(f"A preset with label '{label}' already exists."); return
+            logger.info("A preset with label '%s' already exists.", label)
+            return
         self.config_data['num_domains_presets'].append({"label": label, "value": value})
         self.unsaved_changes = True
         self._display_num_presets()
@@ -263,9 +276,10 @@ class SettingsWindow(customtkinter.CTkToplevel):
                 self._display_num_presets()
                 self._update_default_preference_comboboxes()
         else:
-            print(f"Number Preset '{preset_to_delete}' not found for deletion.")
+            logger.info("Number Preset '%s' not found for deletion.", preset_to_delete)
 
-    def _edit_num_preset(self, preset_to_edit): print(f"TODO: Implement editing for Number preset: {preset_to_edit}")
+    def _edit_num_preset(self, preset_to_edit):
+        logger.debug("TODO: Implement editing for Number preset: %s", preset_to_edit)
 
     def _update_default_preference_comboboxes(self):
         tld_presets = self.config_data.get('tlds_presets', [])
@@ -292,7 +306,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         if self.config_data.get('user_preferences', {}).get('default_tlds_preset') != new_pref:
              self.config_data['user_preferences']['default_tlds_preset'] = new_pref
              self.unsaved_changes = True
-             print(f"Default TLD preset changed to: {selected_tld_preset}")
+             logger.debug("Default TLD preset changed to: %s", selected_tld_preset)
 
     def _on_default_num_domains_selected(self, selected_label):
         new_value = 0
@@ -303,6 +317,6 @@ class SettingsWindow(customtkinter.CTkToplevel):
         if self.config_data.get('user_preferences', {}).get('default_num_domains_limit') != new_value:
             self.config_data['user_preferences']['default_num_domains_limit'] = new_value
             self.unsaved_changes = True
-            print(f"Default num domains preset changed to: {selected_label} (value: {new_value})")
+            logger.debug("Default num domains preset changed to: %s (value: %s)", selected_label, new_value)
 
     # End of class SettingsWindow

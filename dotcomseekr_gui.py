@@ -1,6 +1,11 @@
 # DotcomSeekr GUI using CustomTkinter
 # To run this, you need to install customtkinter: pip install customtkinter
 
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
 try:
     from settings_window import SettingsWindow
     from help_window import HelpWindow
@@ -9,7 +14,7 @@ except ImportError as e:
     SettingsWindow = None
     HelpWindow = None
     PrintWindow = None
-    print(f"Error importing window class: {e}")
+    logger.error("Error importing window class: %s", e)
 
 import customtkinter
 from backend_logic import check_domain
@@ -61,7 +66,7 @@ app = customtkinter.CTk()
 try:
     powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
 except Exception as e:
-    print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+    logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
     powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
@@ -165,7 +170,7 @@ def log_message(message, tag=None):
         log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
         log_label.pack(side="left", anchor="w")
     else:
-        print(f"Log (output frame not ready): {message}")
+        logger.debug("Log (output frame not ready): %s", message)
 
 def toggle_left_panel_visibility(): # Keep this function as is
     global is_left_panel_collapsed, left_frame, collapse_expand_button
@@ -334,7 +339,7 @@ logo_label = customtkinter.CTkLabel(master=bottom_controls_area, text="")
 script_dir = os.path.dirname(os.path.abspath(__file__))
 LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
 try:
-    print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}")
+    logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
     logo_image_pil = Image.open(LOGO_FILE_PATH)
 
     # Resize the logo to 150px width, maintaining aspect ratio
@@ -352,7 +357,8 @@ try:
 except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 except Exception as e:
-    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
+    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+    logger.error("Logo loading error: %s", e)
 logo_label.pack(pady=5, padx=10)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -391,7 +397,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
     domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
-        print(f"Search URL: {search_url}")
+        logger.debug("Search URL: %s", search_url)
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
         Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
 
@@ -402,7 +408,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 
     # Buy Now Button
     if is_available and buy_url:
-        print(f"Buy URL: {buy_url}")
+        logger.debug("Buy URL: %s", buy_url)
         buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
                                              command=lambda url=buy_url: webbrowser.open_new_tab(url),
                                              fg_color="#2ECC71", hover_color="#27AE60")
@@ -417,11 +423,11 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
                                nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
                                min_price, max_price, expired, pending_delete):
-    print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG domain_check_thread_target: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG domain_check_thread_target: nc_use_sandbox = {nc_use_sandbox}")
+    logger.debug("domain_check_thread_target: registrar_choice = '%s'", registrar_choice)
+    logger.debug("domain_check_thread_target: nc_api_user = '%s'", nc_api_user)
+    logger.debug("domain_check_thread_target: nc_api_key = '%s'", (nc_api_key[:5] + '...' if nc_api_key else ''))
+    logger.debug("domain_check_thread_target: nc_client_ip = '%s'", nc_client_ip)
+    logger.debug("domain_check_thread_target: nc_use_sandbox = %s", nc_use_sandbox)
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
