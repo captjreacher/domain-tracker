@@ -43,6 +43,19 @@ DotcomSeekr follows Semantic Versioning. The current release number is stored in
     ```
     (Other libraries used like `xml.etree.ElementTree`, `smtplib`, `json`, `threading`, `queue`, `time`, `random`, `os` are part of the Python standard library. `requests` and `Pillow` (a dependency of CustomTkinter for images) are external dependencies.)
 
+## Developer Quick Start
+
+To quickly launch the app for development, use the provided scripts which optionally install dependencies before running.
+
+- **Unix/macOS**:
+  ```bash
+  ./start_dev.sh
+  ```
+- **Windows**:
+  ```
+  start_dev.bat
+  ```
+
 ## Running the Application
 
 1.  Navigate to the project directory in your terminal:
@@ -100,3 +113,18 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 *   `.gitignore`: Specifies intentionally untracked files that Git should ignore.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
+
+## Deployment
+
+To create standalone executables, use the build script located at `scripts/build_exe.py`. The script packages the application with PyInstaller and copies required resources.
+
+1. Install PyInstaller if necessary:
+   ```bash
+   pip install pyinstaller
+   ```
+2. Run the build script:
+   ```bash
+   python scripts/build_exe.py
+   ```
+
+Executables for the current operating system are placed under `dist/<platform>/` alongside checksum files (`.sha256`) for integrity verification.
