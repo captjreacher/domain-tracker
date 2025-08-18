@@ -14,7 +14,7 @@ except ImportError as e:
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
-from role_utils import determine_registrar_combobox
+from license_check import validate_license
 import threading
 import queue
 from PIL import Image
@@ -85,8 +85,39 @@ app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 
 # --- Load Configuration ---
 config_data, load_status_message = load_config()
-# Prepare registrar combobox based on user role
-registrar_names, registrar_state, default_registrar = determine_registrar_combobox(config_data)
+
+# --- License Validation ---
+# Attempt to reuse any persisted license key. If missing or invalid, prompt
+# the user for a key. The application exits gracefully if a valid key isn't
+# provided. A successfully validated key is saved to the config for future
+# runs.
+license_key = config_data.get("license_key", "")
+if not license_key or not validate_license(license_key):
+    try:
+        dialog = customtkinter.CTkInputDialog(
+            text="Enter license key:", title="License Required"
+        )
+        license_key = dialog.get_input()
+    except Exception:
+        # As a fallback, read from standard input if the dialog fails (e.g.,
+        # when running tests or in environments without a display).
+        try:
+            license_key = input("Enter license key: ")
+        except EOFError:
+            license_key = None
+
+    if not license_key or not validate_license(license_key):
+        print("Invalid license key. Exiting application.")
+        app.destroy()
+        raise SystemExit
+
+    config_data["license_key"] = license_key
+    save_config(config_data)
+# Ensure registrar_names is populated before creating combobox_registrar
+registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
+if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
+elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+
 
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
 num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]

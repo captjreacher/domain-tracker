@@ -12,7 +12,9 @@ DEFAULT_CONFIG = {
   "tlds_presets": ["com,net,org"],
   "num_domains_presets": [{"label": "10 (Max)", "value": 10}],
   "faqs": [{"question": "Default Q", "answer": "Default A"}],
-  "user_role": "user",
+  # Placeholder for a persisted license key. An empty string indicates
+  # that the application will prompt the user on first run.
+  "license_key": "",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,

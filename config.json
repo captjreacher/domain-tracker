@@ -24,7 +24,7 @@
       "answer": "Default A"
     }
   ],
-  "user_role": "admin",
+  "license_key": "",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
