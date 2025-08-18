@@ -114,6 +114,10 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
 
-## Admin Resources
+## User Management (Supabase)
 
-* [ICANN Registrar Accreditation](docs/registrar_accreditation.md)
+The project includes an optional Supabase-backed user-management helper in
+`supabase_user_management.py`.  Configure your Supabase project URL and anon
+key in `config.json` under `user_preferences` to enable role-based sign-up,
+profile storage, and user preference handling with up to five permission
+levels.
