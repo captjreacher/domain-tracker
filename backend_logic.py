@@ -5,7 +5,10 @@ from email.mime.text import MIMEText
 import re
 import requests
 import xml.etree.ElementTree as ET
+import logging
 from registrars import get_registrar
+
+logger = logging.getLogger(__name__)
 
 # Wildcard Replacement Lists
 PREFIX_WILDCARD_COMMON_STRINGS = [
@@ -198,10 +201,21 @@ def _build_domain(prefix, base, suffix, ext, before_joiner="", after_joiner=""):
     return domain
 
 
-def _check_availability(domain, registrar_choice, can_use_live_check,
-                        nc_api_key, nc_api_user, nc_client_ip, nc_use_sandbox,
-                        nc_affiliate_id, expired, pending_delete,
-                        min_price, max_price):
+def _check_availability(
+    domain,
+    registrar_choice,
+    can_use_live_check,
+    nc_api_key,
+    nc_api_user,
+    nc_client_ip,
+    nc_use_sandbox,
+    nc_affiliate_id,
+    expired,
+    pending_delete,
+    min_price,
+    max_price,
+    config,
+):
     """Check availability and format the response tuple."""
     is_avail = False
     status_msg = "Error: Check not performed."
@@ -223,17 +237,52 @@ def _check_availability(domain, registrar_choice, can_use_live_check,
     if price < min_price or price > max_price:
         return None
     search_url = buy_url = ""
-    if is_avail and registrar_choice == "Namecheap API" and nc_affiliate_id:
-        search_url = (
-            f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={nc_affiliate_id}"
+    registrar_config = {}
+    if config:
+        registrar_config = next(
+            (r for r in config.get("registrars", []) if r.get("name") == registrar_choice),
+            {},
         )
-        buy_url = f"{search_url}&action=addtocart"
+    if is_avail:
+        if registrar_choice == "Namecheap API" and nc_affiliate_id:
+            search_url = (
+                f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={nc_affiliate_id}"
+            )
+            buy_url = f"{search_url}&action=addtocart"
+        else:
+            registrar_module = get_registrar(registrar_choice)
+            try:
+                search_url = registrar_module.search_url(domain, registrar_config)
+                buy_url = registrar_module.purchase_url(domain, registrar_config)
+            except Exception:  # pragma: no cover - defensive
+                pass
     return (domain, is_avail, f"{status_msg} - ${price:.2f}", search_url, buy_url)
 
-def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
-                 max_available_to_find=0, registrar_choice="Default Mock", config=None, stop_event=None,
-                 joiner_char="n/a", joiner_before_kw=0, joiner_after_kw=0, joiner_both_kw=0,
-                 exclude_numbers=False, max_chars=0, min_price=0, max_price=100, expired=False, pending_delete=False):
+def check_domain(
+    prefixes_str,
+    base_keyword,
+    suffixes_str,
+    extensions_str,
+    max_available_to_find=0,
+    registrar_choice="Default Mock",
+    config=None,
+    stop_event=None,
+    joiner_char="n/a",
+    joiner_before_kw=0,
+    joiner_after_kw=0,
+    joiner_both_kw=0,
+    exclude_numbers=False,
+    max_chars=0,
+    min_price=0,
+    max_price=100,
+    expired=False,
+    pending_delete=False,
+    nc_api_key="",
+    nc_api_user="",
+    nc_client_ip="",
+    nc_use_sandbox=True,
+    nc_affiliate_id="",
+):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
     print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
     print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
@@ -320,6 +369,7 @@ def check_domain(prefixes_str, base_keyword, suffixes_str, extensions_str,
                         pending_delete,
                         min_price,
                         max_price,
+                        config,
                     )
                     if result is None:
                         continue

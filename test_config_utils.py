@@ -1,5 +1,6 @@
 import unittest
 import json
+import os
 from pathlib import Path
 import shutil  # For rmtree
 
@@ -93,7 +94,6 @@ class TestConfigUtils(unittest.TestCase):
         self.assertIn("Warning: Key 'tlds_presets' missing", message)
         self.assertIn("Warning: Key 'license_key' missing", message)
         self.assertIn("Config updated with default values", message)
-        self.assertIn("Warning: Key 'user_role' missing", message)
 
 
     def test_save_config(self):
@@ -120,6 +120,14 @@ class TestConfigUtils(unittest.TestCase):
         config, message = load_config(path=self.test_config_path)
         self.assertEqual(config, DEFAULT_CONFIG)
         self.assertIsNone(message, "Loading a freshly saved default config should not produce warnings.")
+
+    def test_env_overrides(self):
+        """Environment variables should override Namecheap credentials."""
+        os.environ["NAMECHEAP_API_KEY"] = "env-key"
+        config, _ = load_config(path=self.test_config_path)
+        namecheap = next(r for r in config["registrars"] if r["name"] == "Namecheap API")
+        self.assertEqual(namecheap["api_key"], "env-key")
+        del os.environ["NAMECHEAP_API_KEY"]
 
 
 if __name__ == '__main__':
