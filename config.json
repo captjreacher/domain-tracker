@@ -40,6 +40,11 @@
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
+    "namecheap_api_key": "YOUR_API_KEY",
+    "namecheap_api_username": "YOUR_API_USERNAME",
+    "namecheap_client_ip": "YOUR_CLIENT_IP",
+    "namecheap_use_sandbox": false,
+    "namecheap_affiliate_id": "",
     "demo_account": false
   }
 }

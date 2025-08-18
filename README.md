@@ -80,6 +80,23 @@ The application uses a `config.json` file located in the root project directory 
 
 You can modify this file directly (with caution) or use the in-app settings panel (when implemented) to manage configurations. If `config.json` is not found or is corrupted, the application will attempt to create a new one with default values.
 
+### Supplying Namecheap API Credentials
+
+Fields for `namecheap_api_key`, `namecheap_api_username`, and `namecheap_client_ip` in `config.json` contain placeholders. Provide real credentials in one of the following ways:
+
+1. **Environment Variables** – set the variables `NAMECHEAP_API_KEY`, `NAMECHEAP_API_USERNAME`, and `NAMECHEAP_CLIENT_IP` before running the application.
+2. **Secrets File** – create a `secrets.json` file in the project root (this file is ignored by git) with the following structure:
+
+    ```json
+    {
+      "namecheap_api_key": "your_api_key",
+      "namecheap_api_username": "your_username",
+      "namecheap_client_ip": "your_client_ip"
+    }
+    ```
+
+The values from environment variables take precedence over those in `secrets.json`.
+
 ### Live Domain Checks (Namecheap API)
 
 DotcomSeekr can perform live domain availability checks using the Namecheap API. To enable this feature:
@@ -90,10 +107,7 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
     *   Whitelist the public IP address of the computer where you'll be running DotcomSeekr in your Namecheap account settings. This is your "Client IP".
 2.  **Configure in DotcomSeekr:**
     *   Open the DotcomSeekr application and go to the "Settings" panel.
-    *   Under "Namecheap API Settings", enter your:
-        *   API Username
-        *   API Key (it will be masked)
-        *   Client IP
+    *   Under "Namecheap API Settings", ensure the fields are populated via environment variables or `secrets.json`.
     *   Choose whether to use the "Namecheap Sandbox API" for testing (recommended initially) or uncheck it for live production checks.
     *   Click "Save Settings".
 3.  **Select Registrar:**
