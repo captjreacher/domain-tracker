@@ -114,17 +114,6 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
 
-## Deployment
+## Admin Resources
 
-To create standalone executables, use the build script located at `scripts/build_exe.py`. The script packages the application with PyInstaller and copies required resources.
-
-1. Install PyInstaller if necessary:
-   ```bash
-   pip install pyinstaller
-   ```
-2. Run the build script:
-   ```bash
-   python scripts/build_exe.py
-   ```
-
-Executables for the current operating system are placed under `dist/<platform>/` alongside checksum files (`.sha256`) for integrity verification.
+* [ICANN Registrar Accreditation](docs/registrar_accreditation.md)
