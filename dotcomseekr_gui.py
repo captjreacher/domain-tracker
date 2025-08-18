@@ -272,119 +272,66 @@ except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 except Exception as e:
     logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
-logo_label.grid(row=0, column=1, sticky="e", padx=10, pady=5)
+logo_label.pack(pady=5, padx=10)
+top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
+
+bottom_right_frame.grid_columnconfigure(0, weight=1)
+bottom_right_frame.grid_columnconfigure(1, weight=1)
+
+# --- Bottom Left Buttons ---
+settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+settings_button.pack(side="left", pady=(10,5), padx=5)
+help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+help_faq_button.pack(side="left", pady=(10,5), padx=5)
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000", font=("Arial", 12, "bold"), command=lambda: open_print_window())
+print_button_bottom.pack(side="left", pady=(10,5), padx=5)
+
+# --- Bottom Right Logo ---
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
+
+results_data = []
+
+def open_print_window():
+    if not PrintWindow:
+        log_message("Error: PrintWindow class not available. Import might have failed.", "error_domain")
+        return
+    print_window = PrintWindow(app, data_to_print=results_data)
+    print_window.grab_set()
+
+def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
+    # This function will now create a frame for each result line
+    result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+    result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
+    output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+
+    # Domain Name Label (Clickable)
+    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
+    domain_label.pack(side="left", padx=(0, 10))
+    if is_available and search_url:
+        print(f"Search URL: {search_url}")
+        domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
+        Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
+
+    # Status Label
+    status_color = "#2ECC71" if is_available else "#E74C3C"
+    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
+    status_label.pack(side="left", padx=(0, 10))
+
+    # Buy Now Button
+    if is_available and buy_url:
+        print(f"Buy URL: {buy_url}")
+        buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
+                                             command=lambda url=buy_url: webbrowser.open_new_tab(url),
+                                             fg_color="#2ECC71", hover_color="#27AE60")
+        buy_button.pack(side="right", padx=(10, 0))
+    # Add a spacer to push everything to the left
+    spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
+    spacer.pack(side="left", expand=True, fill="x")
 
 
-# --- Input Fields and Labels (in left_frame) ---
-seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
-seek_params_group_frame.pack(pady=(20, 40), padx=0, fill='x', anchor='n') # Bottom padding increased to 40
-seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
-seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
-# ... (rest of prefix, keyword, suffix, tld, joiner, max_results, registrar frames and widgets as they were)
-# For brevity, their full definitions are omitted here but should be present in the actual file.
-prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-prefix_frame.pack(pady=(5,2), padx=10, fill='x')
-label_prefixes = customtkinter.CTkLabel( master=prefix_frame, text="Prefixes:", text_color="#FFFFFF", width=80 )
-label_prefixes.pack(side="left", padx=(0,5))
-entry_prefixes = customtkinter.CTkEntry( master=prefix_frame, placeholder_text="e.g., my, the (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_prefixes.pack(side="left", expand=True, fill="x")
-Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword. Use '*' for wildcard.", app)
-keyword_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-keyword_frame.pack(pady=2, padx=10, fill='x')
-label_keywords = customtkinter.CTkLabel( master=keyword_frame, text="Keywords:", text_color="#FFFFFF", width=80 )
-label_keywords.pack(side="left", padx=(0,5))
-entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite (one per line or comma-sep)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_keywords.pack(side="left", expand=True, fill="x")
-Tooltip(entry_keywords, "Enter one or more base keywords, comma-separated or one per line. '*' not allowed here.", app)
-suffix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-suffix_frame.pack(pady=2, padx=10, fill='x')
-label_suffixes = customtkinter.CTkLabel( master=suffix_frame, text="Suffixes:", text_color="#FFFFFF", width=80)
-label_suffixes.pack(side="left", padx=(0,5))
-entry_suffixes = customtkinter.CTkEntry( master=suffix_frame, placeholder_text="e.g., -app, -store (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_suffixes.pack(side="left", expand=True, fill="x")
-Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword. Use '*' for wildcard.", app)
-tld_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-tld_frame.pack(pady=2, padx=10, fill='x')
-label_tlds = customtkinter.CTkLabel( master=tld_frame, text="TLDs:", text_color="#FFFFFF", width=80)
-label_tlds.pack(side="left", padx=(0,5))
-entry_tlds = customtkinter.CTkEntry( master=tld_frame, placeholder_text="e.g., com, net, org, io (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_tlds.pack(side="left", expand=True, fill="x")
-Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'. '*' not allowed here.", app)
-joiner_main_frame = customtkinter.CTkFrame(master=seek_params_group_frame, fg_color="transparent")
-joiner_main_frame.pack(pady=5, padx=10, fill='x', anchor='w')
-joiner_selection_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
-joiner_selection_frame.pack(fill='x', pady=(0, 5))
-label_joiner = customtkinter.CTkLabel(master=joiner_selection_frame, text="Joiner:", width=80, text_color="#FFFFFF")
-label_joiner.pack(side="left", padx=(0,5))
-joiner_values = ["n/a", "-", "_"]
-combobox_joiner = customtkinter.CTkComboBox(master=joiner_selection_frame, values=joiner_values, variable=app.joiner_var)
-combobox_joiner.pack(side="left", expand=True, fill="x")
-Tooltip(combobox_joiner, "Select a character to join parts of the domain name.", app)
-joiner_position_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
-joiner_position_frame.pack(fill='x', pady=(5,2))
-joiner_checkbox_font = customtkinter.CTkFont(size=11, weight="bold")
-joiner_checkbox_size = 20
-checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword", variable=app.joiner_before_var, text_color="#FFFFFF", font=joiner_checkbox_font, checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
-checkbox_joiner_before.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_before, "Apply selected joiner between Prefix and Keyword.", app)
-checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword", variable=app.joiner_after_var, text_color="#FFFFFF", font=joiner_checkbox_font, checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
-checkbox_joiner_after.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_after, "Apply selected joiner between Keyword and Suffix.", app)
-checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both Positions", variable=app.joiner_both_var, text_color="#FFFFFF", font=joiner_checkbox_font, checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size) # Text updated
-checkbox_joiner_both.pack(side="left", padx=5, expand=True)
-Tooltip(checkbox_joiner_both, "Apply selected joiner at both Prefix-Keyword and Keyword-Suffix junctions.", app)
-max_results_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-max_results_frame.pack(pady=(10,2), padx=10, fill='x')
-label_max_results = customtkinter.CTkLabel( master=max_results_frame, text="Max Results:", text_color="#FFFFFF", width=80)
-label_max_results.pack(side="left", padx=(0,5))
-entry_max_results = customtkinter.CTkEntry( master=max_results_frame, placeholder_text="0 for all", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
-entry_max_results.insert(0, default_num_domains_value)
-entry_max_results.pack(side="left", expand=True, fill="x")
-Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app)
-registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
-registrar_frame.pack(pady=2, padx=10, fill='x')
-label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
-label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=registrar_names, text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-default_registrar_name_from_prefs = config_data.get('user_preferences',{}).get('default_registrar_name', registrar_names[0] if registrar_names else "Default Mock")
-combobox_registrar.set(default_registrar_name_from_prefs if default_registrar_name_from_prefs in registrar_names else (registrar_names[0] if registrar_names else "Default Mock"))
-combobox_registrar.pack(side="left", expand=True, fill="x")
-Tooltip(combobox_registrar, "Select a registrar API for domain availability checks.", app)
-
-
-filter_available_switch_var = customtkinter.IntVar(value=0)
-def on_filter_toggle():
-    if filter_available_switch_var.get() == 1: filter_available_switch.configure(fg_color="#2ECC71")
-    else: filter_available_switch.configure(fg_color="#E74C3C")
-filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show Only Available Domains", font=customtkinter.CTkFont(weight="bold"), text_color="#FFFFFF", variable=filter_available_switch_var, onvalue=1, offvalue=0, progress_color="#2ECC71", command=on_filter_toggle)
-filter_available_switch.configure(fg_color="#E74C3C")
-filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
-Tooltip(filter_available_switch, "Toggle to show only available domains in the results list.", app)
-
-button_container_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
-button_container_frame.pack(pady=10, padx=10, fill='x')
-button_start = customtkinter.CTkButton( master=button_container_frame, text="Start Checking", fg_color="#ff4f00", text_color="#FFFFFF", hover_color="#CC3F00", command=start_domain_checks_command, font=("Arial", 12, "bold"), border_width=1, border_color="gray70")
-button_start.pack(side="left", padx=(0, 5), pady=0, expand=True, fill='x')
-button_stop = customtkinter.CTkButton( master=button_container_frame, text="Stop Checking", fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000", command=stop_domain_checks_command, font=("Arial", 12, "bold"), border_width=1, border_color="gray70")
-button_stop.configure(state="disabled")
-button_stop.pack(side="left", padx=(5, 0), pady=0, expand=True, fill='x')
-
-powered_by_label = customtkinter.CTkLabel( master=left_frame, text="Powered By MaximiseAI", font=powered_by_font, text_color="#ff4f00" )
-powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
-
-# --- Domain Check Thread and GUI Update Functions ---
-# display_formatted_result, domain_check_thread_target, process_results_queue,
-# start_domain_checks_command, stop_domain_checks_command
-# These functions are assumed to be defined as they were previously, without changes in this refactoring block.
-# For brevity, their full definitions are omitted here but should be present in the actual file.
-def display_formatted_result(domain_name, is_available, status_msg): # Keep as is
-    output_textbox.configure(state="normal")
-    tag_name = "available_domain" if is_available else ("error_domain" if "Failed: HTTP" in status_msg else "unavailable_domain")
-    output_textbox.insert("end", f"{domain_name}: {status_msg}\n", tag_name)
-    output_textbox.see("end")
-    output_textbox.configure(state="disabled")
-
-def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str, # Keep as is
+def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
                                nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
@@ -493,7 +440,17 @@ def start_domain_checks_command(): # Keep as is
     nc_api_key = user_prefs.get('namecheap_api_key', '')
     nc_client_ip = user_prefs.get('namecheap_client_ip', '')
     nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
-    print(f"DEBUG start_domain_checks_command: registrar_choice = '{registrar_choice}'") # ... other debugs
+    nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
+
+    exclude_numbers = app.exclude_numbers_var.get() == 1
+    max_chars_str = entry_max_chars.get().strip()
+    max_chars = int(max_chars_str) if max_chars_str.isdigit() else 0
+    min_price = app.min_price_var.get()
+    max_price = app.max_price_var.get()
+    expired = app.expired_var.get() == 1
+    pending_delete = app.pending_delete_var.get() == 1
+
+
     if not keywords_str.strip():
         log_message("Error: Base Keyword(s) field cannot be empty.\nPlease enter keywords to search.", "error_domain"); return
     button_start.configure(state="disabled", text="Checking...")
@@ -504,8 +461,9 @@ def start_domain_checks_command(): # Keep as is
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
-              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-              results_q, app.stop_event), daemon=True )
+              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
+              results_q, app.stop_event, exclude_numbers, max_chars, min_price, max_price, expired, pending_delete),
+        daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
 
@@ -516,6 +474,215 @@ def stop_domain_checks_command(): # Keep as is
         button_stop.configure(state="disabled", text="Stopping...")
     else: log_message("--- No active checking process to stop. ---")
 
+# Removed handle_send_email_thread as email sending directly from GUI is removed
+
+# --- Input Fields and Labels (now in left_frame) ---
+seek_params_group_frame = customtkinter.CTkFrame( master=left_frame, fg_color="gray17", border_width=1, border_color="#ff4f00" )
+# Adjusted padding: top 20, bottom 15 (5mm approx)
+seek_params_group_frame.pack(pady=(20, 15), padx=0, fill='x', anchor='n')
+seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
+seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
+prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+prefix_frame.pack(pady=(5,2), padx=10, fill='x')
+label_prefixes = customtkinter.CTkLabel( master=prefix_frame, text="Prefixes:", text_color="#FFFFFF", width=80 )
+label_prefixes.pack(side="left", padx=(0,5))
+entry_prefixes = customtkinter.CTkEntry( master=prefix_frame, placeholder_text="e.g., my, the (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_prefixes.pack(side="left", expand=True, fill="x")
+Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword. Use '*' for wildcard.", app) # Tooltip updated
+keyword_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+keyword_frame.pack(pady=2, padx=10, fill='x')
+label_keywords = customtkinter.CTkLabel( master=keyword_frame, text="Keywords:", text_color="#FFFFFF", width=80 )
+label_keywords.pack(side="left", padx=(0,5))
+entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite (one per line or comma-sep)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_keywords.pack(side="left", expand=True, fill="x")
+Tooltip(entry_keywords, "Enter one or more base keywords, comma-separated or one per line. '*' not allowed here.", app) # Tooltip updated
+suffix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+suffix_frame.pack(pady=2, padx=10, fill='x')
+label_suffixes = customtkinter.CTkLabel( master=suffix_frame, text="Suffixes:", text_color="#FFFFFF", width=80)
+label_suffixes.pack(side="left", padx=(0,5))
+entry_suffixes = customtkinter.CTkEntry( master=suffix_frame, placeholder_text="e.g., -app, -store (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_suffixes.pack(side="left", expand=True, fill="x")
+Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword. Use '*' for wildcard.", app) # Tooltip updated
+tld_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+tld_frame.pack(pady=2, padx=10, fill='x')
+label_tlds = customtkinter.CTkLabel( master=tld_frame, text="TLDs:", text_color="#FFFFFF", width=80)
+label_tlds.pack(side="left", padx=(0,5))
+entry_tlds = customtkinter.CTkEntry( master=tld_frame, placeholder_text="e.g., com, net, org, io (comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_tlds.pack(side="left", expand=True, fill="x")
+Tooltip(entry_tlds, "Comma-separated domain extensions, e.g., 'com,net,org'. '*' not allowed here.", app) # Tooltip updated
+
+joiner_main_frame = customtkinter.CTkFrame(master=seek_params_group_frame, fg_color="transparent")
+joiner_main_frame.pack(pady=5, padx=10, fill='x', anchor='w')
+joiner_selection_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
+joiner_selection_frame.pack(fill='x', pady=(0, 5))
+label_joiner = customtkinter.CTkLabel(master=joiner_selection_frame, text="Joiner:", width=80, text_color="#FFFFFF")
+label_joiner.pack(side="left", padx=(0,5))
+joiner_values = ["n/a", "-", "_"]
+combobox_joiner = customtkinter.CTkComboBox(master=joiner_selection_frame, values=joiner_values, variable=app.joiner_var)
+combobox_joiner.pack(side="left", expand=True, fill="x")
+Tooltip(combobox_joiner, "Select a character to join parts of the domain name.", app)
+joiner_position_frame = customtkinter.CTkFrame(master=joiner_main_frame, fg_color="transparent")
+joiner_position_frame.pack(fill='x', pady=(5,2))
+
+joiner_checkbox_font = customtkinter.CTkFont(size=11, weight="bold")
+joiner_checkbox_size = 20
+
+checkbox_joiner_before = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Before Keyword",
+                                                 variable=app.joiner_before_var, text_color="#FFFFFF",
+                                                 font=joiner_checkbox_font,
+                                                 checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
+checkbox_joiner_before.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_before, "Apply selected joiner between Prefix and Keyword.", app) # Tooltip updated
+
+checkbox_joiner_after = customtkinter.CTkCheckBox(master=joiner_position_frame, text="After Keyword",
+                                                variable=app.joiner_after_var, text_color="#FFFFFF",
+                                                font=joiner_checkbox_font,
+                                                checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size)
+checkbox_joiner_after.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_after, "Apply selected joiner between Keyword and Suffix.", app) # Tooltip updated
+
+checkbox_joiner_both = customtkinter.CTkCheckBox(master=joiner_position_frame, text="Both Positions",
+                                               variable=app.joiner_both_var, text_color="#FFFFFF",
+                                               font=joiner_checkbox_font,
+                                               checkbox_width=joiner_checkbox_size, checkbox_height=joiner_checkbox_size) # Text updated
+checkbox_joiner_both.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_joiner_both, "Apply selected joiner at both Prefix-Keyword and Keyword-Suffix junctions.", app) # Tooltip updated
+
+max_results_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+max_results_frame.pack(pady=(10,2), padx=10, fill='x')
+label_max_results = customtkinter.CTkLabel( master=max_results_frame, text="Max Results:", text_color="#FFFFFF", width=80)
+label_max_results.pack(side="left", padx=(0,5))
+entry_max_results = customtkinter.CTkEntry( master=max_results_frame, placeholder_text="0 for all", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_max_results.insert(0, default_num_domains_value) # Use the determined default
+entry_max_results.pack(side="left", expand=True, fill="x")
+Tooltip(entry_max_results, "Max available domains to find per keyword group. Use 0 for no limit.", app) # Tooltip updated
+registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+registrar_frame.pack(pady=(2, 20), padx=10, fill='x')
+label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
+label_registrar.pack(side="left", padx=(0,5))
+combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
+combobox_registrar.set("Namecheap API")
+combobox_registrar.configure(state="disabled")
+combobox_registrar.pack(side="left", expand=True, fill="x")
+
+max_chars_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+max_chars_frame.pack(pady=(2, 20), padx=10, fill='x')
+label_max_chars = customtkinter.CTkLabel( master=max_chars_frame, text="Max Chars:", text_color="#FFFFFF", width=80)
+label_max_chars.pack(side="left", padx=(0,5))
+entry_max_chars = customtkinter.CTkEntry( master=max_chars_frame, placeholder_text="e.g., 10 (optional)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
+entry_max_chars.pack(side="left", expand=True, fill="x")
+Tooltip(entry_max_chars, "Set a maximum character limit for the domain name (excluding the TLD).", app)
+
+# --- Price Slider ---
+price_slider_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
+price_slider_frame.pack(pady=(2, 20), padx=10, fill='x')
+label_price_slider = customtkinter.CTkLabel( master=price_slider_frame, text="Price Range:", text_color="#FFFFFF", width=80)
+label_price_slider.pack(side="left", padx=(0,5))
+
+app.min_price_var = customtkinter.IntVar(value=0)
+app.max_price_var = customtkinter.IntVar(value=100)
+
+def update_price_label(value):
+    label_price_value.configure(text=f"${app.min_price_var.get()} - ${app.max_price_var.get()}")
+
+slider_min_price = customtkinter.CTkSlider(master=price_slider_frame, from_=0, to=100, variable=app.min_price_var, command=update_price_label)
+slider_min_price.pack(side="left", expand=True, fill="x", padx=5)
+slider_max_price = customtkinter.CTkSlider(master=price_slider_frame, from_=0, to=100, variable=app.max_price_var, command=update_price_label)
+slider_max_price.pack(side="left", expand=True, fill="x", padx=5)
+
+label_price_value = customtkinter.CTkLabel(master=price_slider_frame, text="$0 - $100", text_color="#FFFFFF", width=80)
+label_price_value.pack(side="left", padx=(5,0))
+
+
+# --- Demo Mode Notice ---
+if config_data.get('user_preferences', {}).get('demo_account', False):
+    demo_label = customtkinter.CTkLabel(
+        master=left_frame,
+        text="DEMO MODE",
+        font=customtkinter.CTkFont(size=14, weight="bold"),
+        text_color="#FFA500",
+        fg_color="#333333",
+        corner_radius=5
+    )
+    demo_label.pack(pady=(10, 0), padx=10, fill='x')
+    Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
+    combobox_registrar.set("Default Mock")
+
+# Email notification section removed as per previous instructions (if it was, ensure it's gone)
+# If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
+
+filter_available_switch_var = customtkinter.IntVar(value=0) # Default to OFF
+
+# Callback function to change knob color based on state
+def on_filter_toggle():
+    if filter_available_switch_var.get() == 1: # Switch is ON
+        filter_available_switch.configure(fg_color="#2ECC71") # Green knob
+    else: # Switch is OFF
+        filter_available_switch.configure(fg_color="#E74C3C") # Red knob
+
+filter_available_switch = customtkinter.CTkSwitch( master=left_frame, text="Show Only Available Domains",
+                                                 font=customtkinter.CTkFont(weight="bold"),
+                                                 text_color="#FFFFFF",
+                                                 variable=filter_available_switch_var,
+                                                 onvalue=1, offvalue=0,
+                                                 progress_color="#2ECC71", # Green track when ON
+                                                 command=on_filter_toggle)
+# Set initial knob color based on default state (OFF = Red)
+filter_available_switch.configure(fg_color="#E74C3C")
+filter_available_switch.pack(pady=(15, 10), padx=10, anchor='w')
+Tooltip(filter_available_switch, "Toggle to show only available domains in the results list.", app)
+
+# --- Domain Status Checkboxes ---
+domain_status_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
+domain_status_frame.pack(pady=0, padx=10, fill='x', anchor='w')
+
+app.expired_var = customtkinter.IntVar(value=0)
+app.pending_delete_var = customtkinter.IntVar(value=0)
+
+checkbox_expired = customtkinter.CTkCheckBox(master=domain_status_frame, text="Expired",
+                                             variable=app.expired_var, text_color="#FFFFFF")
+checkbox_expired.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_expired, "Include expired domains in the search.", app)
+
+checkbox_pending_delete = customtkinter.CTkCheckBox(master=domain_status_frame, text="Pending Delete",
+                                                    variable=app.pending_delete_var, text_color="#FFFFFF")
+checkbox_pending_delete.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_pending_delete, "Include domains pending deletion in the search.", app)
+
+app.exclude_numbers_var = customtkinter.IntVar(value=0)
+checkbox_exclude_numbers = customtkinter.CTkCheckBox(master=domain_status_frame, text="Exclude Numbers",
+                                                       variable=app.exclude_numbers_var, text_color="#FFFFFF")
+checkbox_exclude_numbers.pack(side="left", padx=5, expand=True)
+Tooltip(checkbox_exclude_numbers, "Exclude numbers from the search string.", app)
+
+
+button_container_frame = customtkinter.CTkFrame(master=left_frame, fg_color="transparent")
+button_container_frame.pack(pady=10, padx=10, fill='x')
+button_start = customtkinter.CTkButton( master=button_container_frame, text="Start Checking",
+                                          fg_color="#ff4f00", text_color="#FFFFFF", hover_color="#CC3F00",
+                                          command=start_domain_checks_command, font=("Arial", 12, "bold"),
+                                          border_width=1, border_color="gray70")
+button_start.pack(side="left", padx=(0, 5), pady=0, expand=True, fill='x')
+button_stop = customtkinter.CTkButton( master=button_container_frame, text="Stop Checking",
+                                         fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000",
+                                         command=stop_domain_checks_command, font=("Arial", 12, "bold"),
+                                         border_width=1, border_color="gray70")
+button_stop.configure(state="disabled")
+button_stop.pack(side="left", padx=(5, 0), pady=0, expand=True, fill='x')
+
+powered_by_label = customtkinter.CTkLabel( master=left_frame, text="Powered By MaximiseAI", font=powered_by_font, text_color="#ff4f00" )
+powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
+
+# --- Output Area (now in top_right_frame) ---
+output_scrollable_frame = customtkinter.CTkScrollableFrame(
+    master=top_right_frame,
+    fg_color="#2B2B2B",
+    border_width=2,
+    border_color="#333333"
+)
+output_scrollable_frame.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+
+# The "Print" button is now in the bottom panel
 
 if load_status_message:
     log_message(load_status_message, "error_domain")
