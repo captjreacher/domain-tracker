@@ -34,12 +34,14 @@ class TestConfigUtils(unittest.TestCase):
         if Path(config_utils.CONFIG_FILE_PATH).exists():
             Path(config_utils.CONFIG_FILE_PATH).unlink()
 
-        config, message = load_config()
+        with self.assertLogs('config_utils', level='DEBUG') as log:
+            config, message = load_config()
         self.assertEqual(config, DEFAULT_CONFIG)
         self.assertIsNotNone(message)
         self.assertIn("Warning: Config file not found", message)
         # Check if a default config file was created
         self.assertTrue(Path(config_utils.CONFIG_FILE_PATH).exists())
+        self.assertTrue(any("load_config called" in msg for msg in log.output))
 
     def test_load_config_valid_file(self):
         """Test load_config with a valid config file."""
@@ -56,7 +58,8 @@ class TestConfigUtils(unittest.TestCase):
                      "registrars": DEFAULT_CONFIG["registrars"],
                      "tlds_presets": ["io,ai", "com,net"],
                      "num_domains_presets": [{"label": "Top 5", "value": 5}],
-                     "faqs": DEFAULT_CONFIG["faqs"]
+                     "faqs": DEFAULT_CONFIG["faqs"],
+                     "license_key": ""
                     }
         with open(config_utils.CONFIG_FILE_PATH, 'w') as f:
             json.dump(test_data, f, indent=2)
@@ -81,7 +84,7 @@ class TestConfigUtils(unittest.TestCase):
         """Test load_config with a file missing some top-level keys."""
         partial_data = {
             "user_preferences": {"default_tlds_preset": "dev,app", "default_num_domains_limit": 7}
-            # "registrars", "tlds_presets", "num_domains_presets", "faqs" are missing
+            # "registrars", "tlds_presets", "num_domains_presets", "faqs", "license_key" are missing
         }
         with open(config_utils.CONFIG_FILE_PATH, 'w') as f:
             json.dump(partial_data, f, indent=2)
@@ -101,7 +104,9 @@ class TestConfigUtils(unittest.TestCase):
         self.assertIsNotNone(message)
         self.assertIn("Warning: Key 'registrars' missing", message)
         self.assertIn("Warning: Key 'tlds_presets' missing", message)
+        self.assertIn("Warning: Key 'license_key' missing", message)
         self.assertIn("Config updated with default values", message)
+        self.assertIn("Warning: Key 'user_role' missing", message)
 
 
     def test_save_config(self):

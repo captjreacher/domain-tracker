@@ -1,6 +1,11 @@
 # DotcomSeekr GUI using CustomTkinter
 # To run this, you need to install customtkinter: pip install customtkinter
 
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
 try:
     from settings_window import SettingsWindow
     from help_window import HelpWindow
@@ -9,22 +14,18 @@ except ImportError as e:
     SettingsWindow = None
     HelpWindow = None
     PrintWindow = None
-    print(f"Error importing window class: {e}")
-
-
-# For creating a standalone executable, you can use PyInstaller:
-# pip install pyinstaller
-# pyinstaller --name DotcomSeekrApp --onefile --windowed --add-data "backend_logic.py:." --add-data "config_utils.py:." --add-data "dotcomseekr-logo.png:." --add-data "config.json:." --add-data "settings_window.py:." --add-data "help_window.py:."  dotcomseekr_gui.py
-# Note: Packaging CustomTkinter apps can sometimes require specific hooks or adjustments if issues arise.
+    logger.error("Error importing window class: %s", e)
 
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config, save_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
+from registrars import get_registrar
 import threading
 import queue
 from PIL import Image
 import os
 import webbrowser
+from version import __version__
 
 
 # --- Tooltip Helper Class ---
@@ -90,13 +91,9 @@ def toggle_left_panel_visibility():
         log_message("Left panel expanded.")
 def open_settings_window():
     global app, config_data, registrar_names, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
-    # ^^^^ This global line is important for the config reload logic within this function.
-    # It ensures that when config_data is reassigned by load_config(), the global reference is updated.
-
     if not SettingsWindow:
         log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
         return
-
     if app.settings_window is not None and app.settings_window.winfo_exists():
         app.settings_window.focus()
         app.settings_window.grab_set()
@@ -105,54 +102,38 @@ def open_settings_window():
             current_settings_window = SettingsWindow(app)
             app.settings_window = current_settings_window
             current_settings_window.grab_set()
-
-            app.wait_window(current_settings_window) # Wait for settings window to close
-
+            app.wait_window(current_settings_window)
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
                 log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
-
-                config_data, reload_status_message = load_config() # This reassigns the global config_data
+                config_data, reload_status_message = load_config()
                 if reload_status_message: log_message(reload_status_message, "error_domain")
 
-                # Update registrar combobox values and selection
-                registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-                if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-                elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+                # Update registrar combobox values, selection and state
+                registrar_names, registrar_state, default_registrar = determine_registrar_combobox(config_data)
                 if combobox_registrar:
                     current_selection = combobox_registrar.get()
-                    combobox_registrar.configure(values=registrar_names)
+                    combobox_registrar.configure(values=registrar_names, state=registrar_state)
                     if current_selection in registrar_names:
                         combobox_registrar.set(current_selection)
                     elif registrar_names:
-                         combobox_registrar.set(registrar_names[0])
-                    else:
-                         combobox_registrar.set("Default Mock") # Fallback if list becomes empty
+                        combobox_registrar.set(default_registrar)
 
                 # Update default values displayed in the main GUI from reloaded config_data
                 user_prefs = config_data.get('user_preferences', {})
-
-                # Update Max Results / Number of Domains
                 new_default_num_domains_value_from_prefs = user_prefs.get('default_num_domains_limit')
                 new_default_num_domains_label_from_prefs = user_prefs.get('default_num_domains_preset_label')
-                temp_default_num_value = "10" # Fallback
-
+                temp_default_num_value = "10"
                 if new_default_num_domains_label_from_prefs:
                     limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == new_default_num_domains_label_from_prefs), None)
-                    if limit_obj:
-                        temp_default_num_value = str(limit_obj.get('value', 10))
-                    elif new_default_num_domains_value_from_prefs is not None:
-                        temp_default_num_value = str(new_default_num_domains_value_from_prefs)
-                elif new_default_num_domains_value_from_prefs is not None:
-                    temp_default_num_value = str(new_default_num_domains_value_from_prefs)
+                    if limit_obj: temp_default_num_value = str(limit_obj.get('value', 10))
+                    elif new_default_num_domains_value_from_prefs is not None: temp_default_num_value = str(new_default_num_domains_value_from_prefs)
+                elif new_default_num_domains_value_from_prefs is not None: temp_default_num_value = str(new_default_num_domains_value_from_prefs)
                 elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]:
                     temp_default_num_value = str(num_domains_presets_raw[0].get('value', 10))
-
-                default_num_domains_value = temp_default_num_value # Update the global default value
+                default_num_domains_value = temp_default_num_value
                 if entry_max_results:
                     entry_max_results.delete(0, "end")
                     entry_max_results.insert(0, default_num_domains_value)
-
-                # Update TLDs entry
                 default_tlds_preset_string = user_prefs.get('default_tlds_preset', "")
                 if entry_tlds:
                     entry_tlds.delete(0, "end")
@@ -173,21 +154,24 @@ def open_settings_window():
                     )
                     demo_label.pack(pady=(10, 0), padx=10, fill='x')
                     Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
-                    combobox_registrar.set("Default Mock")
+                    if "Default Mock" in registrar_names:
+                        combobox_registrar.set("Default Mock")
+                    else:
+                        combobox_registrar.set(default_registrar)
                 elif not is_demo_mode and demo_label is not None:
                     # Destroy the demo label if it exists but shouldn't
                     demo_label.destroy()
                     demo_label = None
-                    combobox_registrar.set("Namecheap API")
+                    if "Namecheap API" in registrar_names:
+                        combobox_registrar.set("Namecheap API")
+                    else:
+                        combobox_registrar.set(default_registrar)
 
 
                 log_message("Configuration updated and applied to the GUI.", "log_default")
             else:
                 log_message("Settings window closed. No settings saved event detected.", "log_default")
-
-
-            if app.settings_window and not app.settings_window.winfo_exists():
-                 app.settings_window = None
+            if app.settings_window and not app.settings_window.winfo_exists(): app.settings_window = None
         except Exception as e:
             log_message(f"Error opening SettingsWindow: {e}", "error_domain")
             if app.settings_window:
@@ -211,39 +195,29 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
     result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
     output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 
-    # Domain Name Label (Clickable)
     domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
-        print(f"Search URL: {search_url}")
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
-        Tooltip(domain_label, f"Click to view '{domain_name}' on Namecheap", app)
+        Tooltip(domain_label, f"Click to view '{domain_name}' on {registrar_name}", app)
 
-    # Status Label
     status_color = "#2ECC71" if is_available else "#E74C3C"
     status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
     status_label.pack(side="left", padx=(0, 10))
 
-    # Buy Now Button
     if is_available and buy_url:
-        print(f"Buy URL: {buy_url}")
         buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
                                              command=lambda url=buy_url: webbrowser.open_new_tab(url),
                                              fg_color="#2ECC71", hover_color="#27AE60")
         buy_button.pack(side="right", padx=(10, 0))
-    # Add a spacer to push everything to the left
+
     spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
     spacer.pack(side="left", expand=True, fill="x")
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
-                               registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox,
-                               nc_affiliate_id, results_queue, stop_event, exclude_numbers, max_chars,
+                               registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
                                min_price, max_price, expired, pending_delete):
     print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG domain_check_thread_target: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG domain_check_thread_target: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG domain_check_thread_target: nc_use_sandbox = {nc_use_sandbox}")
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -267,8 +241,7 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
                 stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
                 joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
-                nc_api_key=nc_api_key, nc_api_user=nc_api_user, nc_client_ip=nc_client_ip, nc_use_sandbox=nc_use_sandbox,
-                nc_affiliate_id=nc_affiliate_id, exclude_numbers=exclude_numbers, max_chars=max_chars,
+                exclude_numbers=exclude_numbers, max_chars=max_chars,
                 min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
                 item_type = item_from_backend[0]
                 if item_type == "keyword_group_summary":
@@ -298,14 +271,19 @@ def process_results_queue(results_queue):
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
+            # Removed email notification part as feature was removed
             return
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status, search_url, buy_url = data
-            results_data.append(data)
+            domain, available, status, registrar_name = data
+            registrar_config = next((r for r in config_data.get('registrars', []) if r.get('name') == registrar_name), {})
+            registrar_module = get_registrar(registrar_name)
+            search_url = registrar_module.search_url(domain, registrar_config) if available else None
+            buy_url = registrar_module.purchase_url(domain, registrar_config) if available else None
+            results_data.append((domain, available, status, search_url, buy_url))
             if not (show_only_available and not available):
-                display_formatted_result(domain, available, status, search_url, buy_url)
+                display_formatted_result(domain, available, status, registrar_name)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
@@ -334,14 +312,7 @@ def start_domain_checks_command():
     joiner_before_kw_state = app.joiner_before_var.get()
     joiner_after_kw_state = app.joiner_after_var.get()
     joiner_both_kw_state = app.joiner_both_var.get()
-
     registrar_choice = combobox_registrar.get()
-    user_prefs = config_data.get('user_preferences', {})
-    nc_api_user = user_prefs.get('namecheap_api_username', '')
-    nc_api_key = user_prefs.get('namecheap_api_key', '')
-    nc_client_ip = user_prefs.get('namecheap_client_ip', '')
-    nc_use_sandbox = user_prefs.get('namecheap_use_sandbox', True)
-    nc_affiliate_id = user_prefs.get('namecheap_affiliate_id', '')
 
     exclude_numbers = app.exclude_numbers_var.get() == 1
     max_chars_str = entry_max_chars.get().strip()
@@ -362,8 +333,8 @@ def start_domain_checks_command():
         target=domain_check_thread_target,
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
-              registrar_choice, nc_api_user, nc_api_key, nc_client_ip, nc_use_sandbox, nc_affiliate_id,
-              results_q, app.stop_event, exclude_numbers, max_chars, min_price, max_price, expired, pending_delete),
+              registrar_choice, results_q, app.stop_event, exclude_numbers, max_chars,
+              min_price, max_price, expired, pending_delete),
         daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
