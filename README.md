@@ -16,6 +16,10 @@ A desktop application to check domain name availability with various TLDs and su
 *   Joiner character option for domain name parts.
 *   Affiliate links for Namecheap to support the developer.
 
+## Versioning
+
+DotcomSeekr follows Semantic Versioning. The current release number is stored in the `VERSION` file and should be referenced when building executables or distributing the app.
+
 ## Prerequisites
 
 *   Python 3 (e.g., Python 3.8 or newer recommended)

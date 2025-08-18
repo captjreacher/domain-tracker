@@ -20,6 +20,7 @@ import queue
 from PIL import Image
 import os
 import webbrowser
+from version import __version__
 
 
 # --- Tooltip Helper Class ---
@@ -70,8 +71,8 @@ collapse_expand_button = None
 demo_label = None
 
 # Set window title
-app.title("DotcomSeekr")
-app.geometry("700x500") # Initial size, user can resize
+app.title(f"DotcomSeekr v{__version__}")
+app.geometry("700x750")
 app.configure(fg_color="#000000")
 
 # --- Initialize window attributes ---
@@ -140,15 +141,31 @@ TARGET_PANEL_WIDTH = 180 # Used for logo sizing relative to a conceptual panel w
 # These functions are assumed to be defined as they were previously, without changes in this refactoring block.
 # For brevity, their full definitions are omitted here but should be present in the actual file.
 
-def log_message(message, tag=None): # Keep this function as is
-    if 'output_textbox' in globals() and output_textbox and hasattr(output_textbox, 'winfo_exists') and output_textbox.winfo_exists():
-        output_textbox.configure(state="normal")
-        log_entry = f"LOG: {message}\n"
-        if tag: output_textbox.insert("end", log_entry, tag)
-        else: output_textbox.insert("end", log_entry, "log_default")
-        output_textbox.see("end")
-        output_textbox.configure(state="disabled")
-    else: print(f"Log (output_textbox not ready): {message}")
+# --- Functions for GUI Logic ---
+import webbrowser
+from version import __version__
+
+def create_clickable_label(parent, text, url):
+    """Creates a clickable label that opens a URL."""
+    label = customtkinter.CTkLabel(parent, text=text, text_color="#6495ED", cursor="hand2")
+    label.pack(side="left", padx=(5, 10))
+    label.bind("<Button-1>", lambda e: webbrowser.open_new_tab(url))
+    return label
+
+def log_message(message, tag=None):
+    if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
+        log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+        log_entry_frame.pack(fill="x", pady=1, padx=5)
+
+        log_color = "#FFFFFF" # Default color
+        if tag == "error_domain": log_color = "#E74C3C"
+        elif tag == "available_domain": log_color = "#2ECC71"
+        elif tag == "warning_message": log_color = "#FFA500"
+
+        log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
+        log_label.pack(side="left", anchor="w")
+    else:
+        print(f"Log (output frame not ready): {message}")
 
 def toggle_left_panel_visibility(): # Keep this function as is
     global is_left_panel_collapsed, left_frame, collapse_expand_button
