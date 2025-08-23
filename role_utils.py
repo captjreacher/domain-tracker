@@ -1,5 +1,10 @@
 """Utility functions for role-based UI behaviour."""
 
+def get_user_role(config_data):
+    """Return the user's role or ``'user'`` if undefined."""
+    return config_data.get('user_role', 'user')
+
+
 def determine_registrar_combobox(config_data):
     """Return (values, state, default) for registrar combobox based on role.
 
@@ -13,8 +18,7 @@ def determine_registrar_combobox(config_data):
     elif "Namecheap API" not in registrar_names:
         registrar_names.append("Namecheap API")
 
-    user_role = config_data.get('user_role', 'user')
-    if user_role == "admin":
+    if get_user_role(config_data) == "admin":
         return registrar_names, "normal", registrar_names[0]
     default_registrar = registrar_names[0]
     return [default_registrar], "disabled", default_registrar

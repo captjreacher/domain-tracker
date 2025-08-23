@@ -204,58 +204,39 @@ def _build_domain(prefix, base, suffix, ext, before_joiner="", after_joiner=""):
 def _check_availability(
     domain,
     registrar_choice,
-    can_use_live_check,
-    nc_api_key,
-    nc_api_user,
-    nc_client_ip,
-    nc_use_sandbox,
-    nc_affiliate_id,
     expired,
     pending_delete,
     min_price,
     max_price,
     config,
 ):
-    """Check availability and format the response tuple."""
-    is_avail = False
-    status_msg = "Error: Check not performed."
-    price = 0
-    if can_use_live_check:
-        time.sleep(0.2)
-        is_avail, status_msg, price = is_domain_available(domain, nc_api_key,
-                                                          nc_api_user, nc_client_ip,
-                                                          nc_use_sandbox)
-    else:
-        if registrar_choice == "Namecheap API":
-            status_msg = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock."
-        is_avail, mock_status, price = simple_mock_domain_check(domain, expired=expired,
-                                                               pending_delete=pending_delete)
-        if "Error: Namecheap API selected" in status_msg:
-            status_msg = f"{mock_status} (Fallback from: {status_msg})"
-        else:
-            status_msg = f"{mock_status} ({registrar_choice})"
-    if price < min_price or price > max_price:
-        return None
-    search_url = buy_url = ""
+    """Check availability via registrar interface and format the response tuple."""
+    registrar_module = get_registrar(registrar_choice)
     registrar_config = {}
     if config:
         registrar_config = next(
             (r for r in config.get("registrars", []) if r.get("name") == registrar_choice),
             {},
         )
+
+    try:
+        is_avail, status_msg, price = registrar_module.check(
+            domain, registrar_config, expired=expired, pending_delete=pending_delete
+        )
+    except Exception:  # pragma: no cover - defensive
+        is_avail, status_msg, price = False, "Error: Check failed", 0
+
+    if price < min_price or price > max_price:
+        return None
+
+    search_url = buy_url = ""
     if is_avail:
-        if registrar_choice == "Namecheap API" and nc_affiliate_id:
-            search_url = (
-                f"https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={nc_affiliate_id}"
-            )
-            buy_url = f"{search_url}&action=addtocart"
-        else:
-            registrar_module = get_registrar(registrar_choice)
-            try:
-                search_url = registrar_module.search_url(domain, registrar_config)
-                buy_url = registrar_module.purchase_url(domain, registrar_config)
-            except Exception:  # pragma: no cover - defensive
-                pass
+        try:
+            search_url = registrar_module.search_url(domain, registrar_config)
+            buy_url = registrar_module.purchase_url(domain, registrar_config)
+        except Exception:  # pragma: no cover - defensive
+            pass
+
     return (domain, is_avail, f"{status_msg} - ${price:.2f}", search_url, buy_url)
 
 def check_domain(
@@ -277,18 +258,8 @@ def check_domain(
     max_price=100,
     expired=False,
     pending_delete=False,
-    nc_api_key="",
-    nc_api_user="",
-    nc_client_ip="",
-    nc_use_sandbox=True,
-    nc_affiliate_id="",
 ):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
-    print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
     if not base_keyword.strip():
         return
 
@@ -300,7 +271,6 @@ def check_domain(
 
     available_found_count = 0
     variations_checked_count = 0
-    can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
     is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
     if is_demo_mode:
         registrar_choice = "Default Mock"
@@ -359,12 +329,6 @@ def check_domain(
                     result = _check_availability(
                         domain_to_check,
                         registrar_choice,
-                        can_use_live_check,
-                        nc_api_key,
-                        nc_api_user,
-                        nc_client_ip,
-                        nc_use_sandbox,
-                        nc_affiliate_id,
                         expired,
                         pending_delete,
                         min_price,
