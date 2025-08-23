@@ -137,3 +137,7 @@ The project includes an optional Supabase-backed user-management helper in
 key in `config.json` under `user_preferences` to enable role-based sign-up,
 profile storage, and user preference handling with up to five permission
 levels.
+
+## Administration
+
+For information on becoming an ICANN-accredited registrar, see the [Registrar Accreditation Guide](docs/registrar_accreditation.md).
