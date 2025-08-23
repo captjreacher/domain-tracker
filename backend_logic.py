@@ -204,12 +204,6 @@ def _build_domain(prefix, base, suffix, ext, before_joiner="", after_joiner=""):
 def _check_availability(
     domain,
     registrar_choice,
-    can_use_live_check,
-    nc_api_key,
-    nc_api_user,
-    nc_client_ip,
-    nc_use_sandbox,
-    nc_affiliate_id,
     expired,
     pending_delete,
     min_price,
@@ -260,18 +254,8 @@ def check_domain(
     max_price=100,
     expired=False,
     pending_delete=False,
-    nc_api_key="",
-    nc_api_user="",
-    nc_client_ip="",
-    nc_use_sandbox=True,
-    nc_affiliate_id="",
 ):
     print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
-    print(f"DEBUG check_domain: nc_api_user = '{nc_api_user}'")
-    print(f"DEBUG check_domain: nc_api_key = '{(nc_api_key[:5] + '...' if nc_api_key else '')}'")
-    print(f"DEBUG check_domain: nc_client_ip = '{nc_client_ip}'")
-    print(f"DEBUG check_domain: nc_use_sandbox = {nc_use_sandbox}")
-    print(f"DEBUG check_domain: nc_affiliate_id = '{nc_affiliate_id}'")
     if not base_keyword.strip():
         return
 
@@ -283,7 +267,6 @@ def check_domain(
 
     available_found_count = 0
     variations_checked_count = 0
-    can_use_live_check = registrar_choice == "Namecheap API" and all([nc_api_key, nc_api_user, nc_client_ip])
     is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
     if is_demo_mode:
         registrar_choice = "Default Mock"
@@ -342,12 +325,6 @@ def check_domain(
                     result = _check_availability(
                         domain_to_check,
                         registrar_choice,
-                        can_use_live_check,
-                        nc_api_key,
-                        nc_api_user,
-                        nc_client_ip,
-                        nc_use_sandbox,
-                        nc_affiliate_id,
                         expired,
                         pending_delete,
                         min_price,
