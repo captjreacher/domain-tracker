@@ -82,20 +82,40 @@ You can modify this file directly (with caution) or use the in-app settings pane
 
 ### Supplying Namecheap API Credentials
 
-Fields for `namecheap_api_key`, `namecheap_api_username`, and `namecheap_client_ip` in `config.json` contain placeholders. Provide real credentials in one of the following ways:
+`config.json` ships with empty placeholders for Namecheap credentials. Supply the
+real values at runtime using **environment variables** or an untracked
+`secrets.json` file. Environment variables take precedence when both are set.
 
-1. **Environment Variables** – set the variables `NAMECHEAP_API_KEY`, `NAMECHEAP_API_USERNAME`, and `NAMECHEAP_CLIENT_IP` before running the application.
-2. **Secrets File** – create a `secrets.json` file in the project root (this file is ignored by git) with the following structure:
+#### Environment variables
 
-    ```json
-    {
-      "namecheap_api_key": "your_api_key",
-      "namecheap_api_username": "your_username",
-      "namecheap_client_ip": "your_client_ip"
-    }
-    ```
+Before launching the app, set the following variables in your shell:
 
-The values from environment variables take precedence over those in `secrets.json`.
+```bash
+export NAMECHEAP_API_KEY="your_api_key"
+export NAMECHEAP_API_USERNAME="your_username"
+export NAMECHEAP_CLIENT_IP="your_client_ip"
+# Optional
+export NAMECHEAP_USE_SANDBOX=true
+export NAMECHEAP_AFFILIATE_ID="affid"
+```
+
+#### `secrets.json`
+
+Alternatively, create a `secrets.json` file in the project root (ignored by git):
+
+```json
+{
+  "namecheap_api_key": "your_api_key",
+  "namecheap_api_username": "your_username",
+  "namecheap_client_ip": "your_client_ip",
+  "namecheap_use_sandbox": true,
+  "namecheap_affiliate_id": "affid"
+}
+```
+
+During startup, `config_utils.apply_external_credentials` merges these values
+into both the "Namecheap API" registrar configuration and the corresponding
+fields in `user_preferences`.
 
 ### Live Domain Checks (Namecheap API)
 
