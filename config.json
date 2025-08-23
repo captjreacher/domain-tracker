@@ -7,9 +7,9 @@
     },
     {
       "name": "Namecheap API",
-      "api_key": "9aa9865d72604f02a0aaf02c8e08edaf",
-      "api_user": "mikegrobinson",
-      "client_ip": "47.72.3.54",
+      "api_key": "",
+      "api_user": "",
+      "client_ip": "",
       "use_sandbox": false,
       "affiliate_id": "",
       "search_url_template": "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}",
@@ -40,9 +40,9 @@
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "YOUR_API_KEY",
-    "namecheap_api_username": "YOUR_API_USERNAME",
-    "namecheap_client_ip": "YOUR_CLIENT_IP",
+    "namecheap_api_key": "",
+    "namecheap_api_username": "",
+    "namecheap_client_ip": "",
     "namecheap_use_sandbox": false,
     "namecheap_affiliate_id": "",
     "demo_account": false
