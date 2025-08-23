@@ -39,6 +39,7 @@ DEFAULT_CONFIG = {
   # Placeholder for a persisted license key. An empty string indicates
   # that the application will prompt the user on first run.
   "license_key": "",
+  "user_role": "user",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,

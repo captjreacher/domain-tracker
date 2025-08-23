@@ -19,6 +19,7 @@ except ImportError as e:
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
+from role_utils import determine_registrar_combobox, get_user_role
 import threading
 import queue
 from PIL import Image
@@ -90,10 +91,8 @@ app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 
 # --- Load Configuration ---
 config_data, load_status_message = load_config(path=C_CONFIG_FILE_PATH)
-# Ensure registrar_names is populated before creating combobox_registrar
-registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
+user_role = get_user_role(config_data)
+registrar_names, registrar_state, default_registrar = determine_registrar_combobox(config_data)
 
 
 num_domains_presets_raw = config_data.get('num_domains_presets', [])
@@ -165,7 +164,7 @@ def toggle_left_panel_visibility():
             collapse_expand_button.configure(text="◄")
         log_message("Left panel expanded.")
 def open_settings_window():
-    global app, config_data, registrar_names, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar
+    global app, config_data, registrar_names, registrar_state, default_registrar, num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results, combobox_registrar, user_role
     if not SettingsWindow:
         log_message("Error: SettingsWindow class not available. Import might have failed.", "error_domain")
         return
@@ -184,7 +183,8 @@ def open_settings_window():
                 config_data, reload_status_message = load_config(path=C_CONFIG_FILE_PATH)  # This reassigns the global config_data
                 if reload_status_message: log_message(reload_status_message, "error_domain")
 
-                # Update registrar combobox values, selection and state
+                # Update role and registrar combobox values, selection and state
+                user_role = get_user_role(config_data)
                 registrar_names, registrar_state, default_registrar = determine_registrar_combobox(config_data)
                 if combobox_registrar:
                     current_selection = combobox_registrar.get()
@@ -577,9 +577,20 @@ registrar_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="tran
 registrar_frame.pack(pady=(2, 20), padx=10, fill='x')
 label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
 label_registrar.pack(side="left", padx=(0,5))
-combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-combobox_registrar.set("Namecheap API")
-combobox_registrar.configure(state="disabled")
+combobox_registrar = customtkinter.CTkComboBox(
+    master=registrar_frame,
+    values=registrar_names,
+    text_color="#FFFFFF",
+    border_color="#ff4f00",
+    fg_color="#2B2B2B",
+    dropdown_fg_color="#2B2B2B",
+    dropdown_hover_color="#ff4f00",
+    dropdown_text_color="#FFFFFF",
+    button_color="#ff4f00",
+    button_hover_color="#CC3F00",
+)
+combobox_registrar.set(default_registrar)
+combobox_registrar.configure(state=registrar_state)
 combobox_registrar.pack(side="left", expand=True, fill="x")
 
 max_chars_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
@@ -840,9 +851,20 @@ def main():
     registrar_frame.pack(pady=(2, 20), padx=10, fill='x')
     label_registrar = customtkinter.CTkLabel( master=registrar_frame, text="Registrar:", text_color="#FFFFFF", width=80)
     label_registrar.pack(side="left", padx=(0,5))
-    combobox_registrar = customtkinter.CTkComboBox( master=registrar_frame, values=["Namecheap API"], text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", dropdown_fg_color="#2B2B2B", dropdown_hover_color="#ff4f00", dropdown_text_color="#FFFFFF", button_color="#ff4f00", button_hover_color="#CC3F00")
-    combobox_registrar.set("Namecheap API")
-    combobox_registrar.configure(state="disabled")
+    combobox_registrar = customtkinter.CTkComboBox(
+        master=registrar_frame,
+        values=registrar_names,
+        text_color="#FFFFFF",
+        border_color="#ff4f00",
+        fg_color="#2B2B2B",
+        dropdown_fg_color="#2B2B2B",
+        dropdown_hover_color="#ff4f00",
+        dropdown_text_color="#FFFFFF",
+        button_color="#ff4f00",
+        button_hover_color="#CC3F00",
+    )
+    combobox_registrar.set(default_registrar)
+    combobox_registrar.configure(state=registrar_state)
     combobox_registrar.pack(side="left", expand=True, fill="x")
     
     max_chars_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
@@ -884,7 +906,10 @@ def main():
         )
         demo_label.pack(pady=(10, 0), padx=10, fill='x')
         Tooltip(demo_label, "The application is in demo mode. Domain checks are simulated.", app)
-        combobox_registrar.set("Default Mock")
+        if "Default Mock" in registrar_names:
+            combobox_registrar.set("Default Mock")
+        else:
+            combobox_registrar.set(default_registrar)
     
     # Email notification section removed as per previous instructions (if it was, ensure it's gone)
     # If email_notify_checkbox, recipient_email_frame etc. were here, they should be removed.
