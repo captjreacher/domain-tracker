@@ -345,7 +345,7 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
     domain_label.pack(side="left", padx=(0, 10))
     if is_available and search_url:
         domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
-        Tooltip(domain_label, f"Click to view '{domain_name}' on {registrar_name}", app)
+        Tooltip(domain_label, f"Click to view '{domain_name}'", app)
 
     status_color = "#2ECC71" if is_available else "#E74C3C"
     status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
@@ -422,14 +422,10 @@ def process_results_queue(results_queue):
         if item_type == "info":
             log_message(data.replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status, registrar_name = data
-            registrar_config = next((r for r in config_data.get('registrars', []) if r.get('name') == registrar_name), {})
-            registrar_module = get_registrar(registrar_name)
-            search_url = registrar_module.search_url(domain, registrar_config) if available else None
-            buy_url = registrar_module.purchase_url(domain, registrar_config) if available else None
+            domain, available, status, search_url, buy_url = data
             results_data.append((domain, available, status, search_url, buy_url))
             if not (show_only_available and not available):
-                display_formatted_result(domain, available, status, registrar_name)
+                display_formatted_result(domain, available, status, search_url, buy_url)
         elif item_type == "system_limit":
             original_keyword, limit_message = data[1], data[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")

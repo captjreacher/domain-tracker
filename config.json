@@ -17,6 +17,9 @@
     },
     {
       "name": "GoDaddy",
+      "api_key": "",
+      "api_secret": "",
+      "endpoint": "https://api.godaddy.com/v1/domains/available",
       "search_url_template": "https://www.godaddy.com/domainsearch/find?domainToCheck={domain}",
       "purchase_url_template": "https://www.godaddy.com/domainsearch/buy?domainToCheck={domain}"
     }
