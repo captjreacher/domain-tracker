@@ -42,13 +42,15 @@ class TestConfigUtils(unittest.TestCase):
             # otherwise, they will take values from DEFAULT_CONFIG["user_preferences"]
         })
 
-        test_data = {"user_preferences": valid_user_preferences,
-                     "registrars": DEFAULT_CONFIG["registrars"],
-                     "tlds_presets": ["io,ai", "com,net"],
-                     "num_domains_presets": [{"label": "Top 5", "value": 5}],
-                     "faqs": DEFAULT_CONFIG["faqs"],
-                     "license_key": ""
-                    }
+        test_data = {
+            "user_preferences": valid_user_preferences,
+            "registrars": DEFAULT_CONFIG["registrars"],
+            "tlds_presets": ["io,ai", "com,net"],
+            "num_domains_presets": [{"label": "Top 5", "value": 5}],
+            "faqs": DEFAULT_CONFIG["faqs"],
+            "license_key": "",
+            "user_role": "admin",
+        }
         with open(self.test_config_path, 'w') as f:
             json.dump(test_data, f, indent=2)
 
@@ -95,6 +97,7 @@ class TestConfigUtils(unittest.TestCase):
         self.assertIn("Warning: Key 'registrars' missing", message)
         self.assertIn("Warning: Key 'tlds_presets' missing", message)
         self.assertIn("Warning: Key 'license_key' missing", message)
+        self.assertIn("Warning: Key 'user_role' missing", message)
         self.assertIn("Config updated with default values", message)
 
 
