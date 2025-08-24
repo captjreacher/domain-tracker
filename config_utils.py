@@ -39,6 +39,7 @@ DEFAULT_CONFIG = {
   # Placeholder for a persisted license key. An empty string indicates
   # that the application will prompt the user on first run.
   "license_key": "",
+  "user_role": "user",
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
@@ -48,12 +49,11 @@ DEFAULT_CONFIG = {
 
 
 def apply_external_credentials(config_data):
-    """Override config values from environment variables or a secrets file.
+    """Override config values from environment variables or ``secrets.json``.
 
-    This helper is intentionally lightweight so that unit tests can run
-    without requiring the actual ``supabase`` or other third-party packages.
-    Only a subset of keys are currently supported and unknown keys are
-    ignored silently.
+    Environment variables take precedence over values defined in the optional
+    secrets file. The secrets file uses the same keys as the corresponding
+    ``user_preferences`` fields, e.g. ``namecheap_api_key``.
     """
 
     # Load secrets from ``secrets.json`` if it exists
@@ -67,14 +67,44 @@ def apply_external_credentials(config_data):
         logger.error("apply_external_credentials - Error reading secrets file: %s", e)
         secrets = {}
 
+    # Mapping of config keys to environment variables / secret keys
+    key_map = {
+        "api_key": ("NAMECHEAP_API_KEY", "namecheap_api_key"),
+        "api_user": ("NAMECHEAP_API_USERNAME", "namecheap_api_username"),
+        "client_ip": ("NAMECHEAP_CLIENT_IP", "namecheap_client_ip"),
+        "use_sandbox": ("NAMECHEAP_USE_SANDBOX", "namecheap_use_sandbox"),
+        "affiliate_id": ("NAMECHEAP_AFFILIATE_ID", "namecheap_affiliate_id"),
+    }
+
     # Apply credentials for Namecheap registrar
     for registrar in config_data.get("registrars", []):
         if registrar.get("name") == "Namecheap API":
-            registrar["api_key"] = os.getenv("NAMECHEAP_API_KEY", secrets.get("api_key", registrar.get("api_key", "")))
-            registrar["api_user"] = os.getenv("NAMECHEAP_API_USER", secrets.get("api_user", registrar.get("api_user", "")))
-            registrar["client_ip"] = os.getenv(
-                "NAMECHEAP_CLIENT_IP", secrets.get("client_ip", registrar.get("client_ip", ""))
-            )
+            for key, (env_var, secret_key) in key_map.items():
+                env_val = os.getenv(env_var)
+                if env_val is None:
+                    env_val = secrets.get(secret_key)
+                if env_val is not None:
+                    if key == "use_sandbox" and not isinstance(env_val, bool):
+                        env_val = str(env_val).lower() in ("1", "true", "yes")
+                    registrar[key] = env_val
+
+    # Mirror credentials into user_preferences for convenience
+    user_prefs = config_data.setdefault("user_preferences", {})
+    for pref_key, (env_var, secret_key) in {
+        "namecheap_api_key": ("NAMECHEAP_API_KEY", "namecheap_api_key"),
+        "namecheap_api_username": ("NAMECHEAP_API_USERNAME", "namecheap_api_username"),
+        "namecheap_client_ip": ("NAMECHEAP_CLIENT_IP", "namecheap_client_ip"),
+        "namecheap_use_sandbox": ("NAMECHEAP_USE_SANDBOX", "namecheap_use_sandbox"),
+        "namecheap_affiliate_id": ("NAMECHEAP_AFFILIATE_ID", "namecheap_affiliate_id"),
+    }.items():
+        env_val = os.getenv(env_var)
+        if env_val is None:
+            env_val = secrets.get(secret_key)
+        if env_val is not None:
+            if pref_key == "namecheap_use_sandbox" and not isinstance(env_val, bool):
+                env_val = str(env_val).lower() in ("1", "true", "yes")
+            user_prefs[pref_key] = env_val
+
     return config_data
 
 def load_config(path: str = "config.json"):
