@@ -63,10 +63,12 @@ class TestConfigUtils(unittest.TestCase):
         with open(self.test_config_path, 'w') as f:
             f.write("{'invalid_json': ")  # Malformed JSON
 
-        config, message = load_config(path=self.test_config_path)
+        with self.assertLogs('config_utils', level='ERROR') as cm:
+            config, message = load_config(path=self.test_config_path)
         self.assertEqual(config, DEFAULT_CONFIG)
         self.assertIsNotNone(message)
         self.assertIn("Error: Could not decode JSON", message)
+        self.assertTrue(any("Could not decode JSON" in log for log in cm.output))
 
     def test_load_config_missing_keys(self):
         """Test load_config with a file missing some top-level keys."""

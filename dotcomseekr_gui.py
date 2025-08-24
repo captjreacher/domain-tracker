@@ -3,7 +3,6 @@
 
 import logging
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 try:
@@ -65,7 +64,7 @@ app = customtkinter.CTk()
 try:
     powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
 except Exception as e:
-    print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+    logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
     powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
@@ -143,7 +142,7 @@ def log_message(message, tag=None):
         log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
         log_label.pack(side="left", anchor="w")
     else:
-        print(f"Log (output frame not ready): {message}")
+        logger.info("Log (output frame not ready): %s", message)
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
     is_left_panel_collapsed = not is_left_panel_collapsed
@@ -291,7 +290,7 @@ logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
 script_dir = os.path.dirname(os.path.abspath(__file__))
 LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
 try:
-    print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
+    logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
     logo_image_pil = Image.open(LOGO_FILE_PATH)
 
     # Resize the logo to 150px width, maintaining aspect ratio
@@ -307,7 +306,13 @@ try:
 except FileNotFoundError:
     logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
 except Exception as e:
-    logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
+    logo_label.configure(
+        text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]",
+        text_color="red",
+        font=("Arial", 8),
+        wraplength=TARGET_PANEL_WIDTH - 10,
+    )
+    logger.error("Logo loading error: %s", e)
 logo_label.pack(pady=5, padx=10)
 top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
 top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -363,7 +368,9 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
                                min_price, max_price, expired, pending_delete):
-    print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
+    logger.debug(
+        "domain_check_thread_target: registrar_choice = '%s'", registrar_choice
+    )
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -620,7 +627,7 @@ def main():
     try:
         powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
     except Exception as e:
-        print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+        logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
         powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
     widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
     
@@ -709,7 +716,7 @@ def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
     try:
-        print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
+        logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
         logo_image_pil = Image.open(LOGO_FILE_PATH)
     
         # Resize the logo to 150px width, maintaining aspect ratio
@@ -725,7 +732,13 @@ def main():
     except FileNotFoundError:
         logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
     except Exception as e:
-        logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
+        logo_label.configure(
+            text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]",
+            text_color="red",
+            font=("Arial", 8),
+            wraplength=TARGET_PANEL_WIDTH - 10,
+        )
+        logger.error("Logo loading error: %s", e)
     logo_label.pack(pady=5, padx=10)
     top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
     top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -968,4 +981,8 @@ def main():
     app.mainloop()
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
     main()
