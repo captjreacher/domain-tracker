@@ -6,10 +6,8 @@ import logging
 # Module-level logger
 logger = logging.getLogger(__name__)
 
-# Default path for configuration file
-CONFIG_FILE_PATH = "config.json"
-# The secrets file allows local development credentials without committing
-# them to version control. It is ignored via the repository's .gitignore.
+# Default path for configuration file is provided via function parameters.
+# Keeping a module-level constant for ``secrets.json`` only.
 SECRETS_FILE_PATH = "secrets.json"
 
 DEFAULT_CONFIG = {
@@ -109,13 +107,13 @@ def apply_external_credentials(config_data):
 
     return config_data
 
-def load_config(path: str = CONFIG_FILE_PATH):
+def load_config(path: str = "config.json"):
     """Loads configuration from ``path``.
 
     Parameters
     ----------
     path: str, optional
-        Path to the configuration file. Defaults to ``CONFIG_FILE_PATH``.
+        Path to the configuration file. Defaults to ``"config.json"``.
 
     Returns
     -------
@@ -125,7 +123,7 @@ def load_config(path: str = CONFIG_FILE_PATH):
     """
     print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
     absolute_config_path = os.path.abspath(path)
-    print(f"DEBUG_CONFIG: load_config - Effective CONFIG_FILE_PATH: {absolute_config_path}")
+    print(f"DEBUG_CONFIG: load_config - Effective path: {absolute_config_path}")
     status_message = None
     try:
         if not os.path.exists(path):
@@ -214,7 +212,7 @@ def load_config(path: str = CONFIG_FILE_PATH):
         return DEFAULT_CONFIG, status_message
 
 
-def save_config(data, path: str = CONFIG_FILE_PATH):
+def save_config(data, path: str = "config.json"):
     """Saves the given data to ``path`` as JSON."""
     print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
     absolute_config_path = os.path.abspath(path)
