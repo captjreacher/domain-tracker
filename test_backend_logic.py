@@ -40,24 +40,26 @@ class TestBackendLogic(unittest.TestCase):
         self.assertEqual(domain2, "core.com")
 
     def test_check_availability_helper(self):
-        original_simple = backend_logic_module.simple_mock_domain_check
-        backend_logic_module.simple_mock_domain_check = lambda d, expired, pending_delete: (True, "Available (Mock)", 10.0)
-        result = _check_availability(
-            "test.com",
-            "Default Mock",
-            False,
-            "",
-            "",
-            "",
-            True,
-            "affid",
-            False,
-            False,
-            0,
-            100,
-            {},
-        )
-        backend_logic_module.simple_mock_domain_check = original_simple
+        with patch.object(
+            backend_logic_module,
+            "simple_mock_domain_check",
+            return_value=(True, "Available (Mock)", 10.0),
+        ):
+            result = _check_availability(
+                "test.com",
+                "Default Mock",
+                False,
+                "",
+                "",
+                "",
+                True,
+                "affid",
+                False,
+                False,
+                0,
+                100,
+                {},
+            )
         self.assertIsNotNone(result)
         domain, available, status, search_url, buy_url = result
         self.assertTrue(available)
