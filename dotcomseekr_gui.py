@@ -19,6 +19,7 @@ except ImportError as e:
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config
+from role_utils import get_user_role, determine_registrar_combobox
 import threading
 import queue
 from PIL import Image
@@ -61,51 +62,17 @@ collapse_expand_button = None
 is_left_panel_collapsed = False
 demo_label = None
 
-# Set window title
-app.title("DotcomSeekr")
-app.geometry("800x750")
-app.configure(fg_color="#000000")
-
-# --- Initialize window attributes ---
-app.settings_window = None
-app.help_window = None
-app.stop_event = None
-app.joiner_var = customtkinter.StringVar(master=app, value="n/a")
-app.joiner_before_var = customtkinter.IntVar(master=app, value=0)
-app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
-app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
-
-# --- Load Configuration ---
-config_data, load_status_message = load_config()
-# Ensure registrar_names is populated before creating combobox_registrar
-registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
-
-
-num_domains_presets_raw = config_data.get('num_domains_presets', [])
-num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]
-if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Fallback if empty or malformed
-
-# Determine default_num_domains_value based on config, ensuring it's a string for the Entry widget
-default_num_domains_value_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
-default_num_domains_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
-
-if default_num_domains_label_from_prefs: # Label has priority
-    limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_num_domains_label_from_prefs), None)
-    if limit_obj:
-        default_num_domains_value = str(limit_obj.get('value', 10))
-    elif default_num_domains_value_from_prefs is not None: # Fallback to direct value if label is invalid
-        default_num_domains_value = str(default_num_domains_value_from_prefs)
-    else: # Ultimate fallback
-        default_num_domains_value = "10"
-elif default_num_domains_value_from_prefs is not None: # No label, but direct value exists
-    default_num_domains_value = str(default_num_domains_value_from_prefs)
-elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]: # Fallback to first preset's value
-    default_num_domains_value = str(num_domains_presets_raw[0].get('value', 10))
-else: # Ultimate fallback if presets are empty or malformed
-    default_num_domains_value = "10"
-
+# Globals populated at runtime in ``main()``
+config_data = {}
+registrar_names = []
+registrar_state = "disabled"
+default_registrar = ""
+num_domains_presets_raw = []
+default_num_domains_value = "10"
+entry_tlds = None
+entry_max_results = None
+combobox_registrar = None
+user_role = "user"
 
 TARGET_PANEL_WIDTH = 250
 
@@ -420,7 +387,10 @@ def on_filter_toggle():
         filter_available_switch.configure(fg_color="#E74C3C") # Red knob
 
 def main():
-    global app
+    global app, config_data, registrar_names, registrar_state, default_registrar
+    global num_domains_presets_raw, default_num_domains_value, entry_tlds, entry_max_results
+    global combobox_registrar, user_role, left_frame, toggle_button_frame, collapse_expand_button
+    global is_left_panel_collapsed, demo_label
     # Set appearance mode and default color theme
     customtkinter.set_appearance_mode("dark")
     customtkinter.set_default_color_theme("dark-blue")
@@ -457,33 +427,26 @@ def main():
     
     # --- Load Configuration ---
     config_data, load_status_message = load_config()
-    # Ensure registrar_names is populated before creating combobox_registrar
-    registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
-    if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
-    elif "Namecheap API" not in registrar_names: registrar_names.append("Namecheap API")
-    
-    
+    user_role = get_user_role(config_data)
+    registrar_names, registrar_state, default_registrar = determine_registrar_combobox(config_data)
+
     num_domains_presets_raw = config_data.get('num_domains_presets', [])
-    num_domains_presets_labels = [ p['label'] for p in num_domains_presets_raw if isinstance(p, dict) and 'label' in p and 'value' in p ]
-    if not num_domains_presets_labels: num_domains_presets_labels = ["10 (Max)"] # Fallback if empty or malformed
-    
-    # Determine default_num_domains_value based on config, ensuring it's a string for the Entry widget
     default_num_domains_value_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_limit')
     default_num_domains_label_from_prefs = config_data.get('user_preferences', {}).get('default_num_domains_preset_label')
-    
-    if default_num_domains_label_from_prefs: # Label has priority
+
+    if default_num_domains_label_from_prefs:
         limit_obj = next((p for p in num_domains_presets_raw if isinstance(p, dict) and p.get('label') == default_num_domains_label_from_prefs), None)
         if limit_obj:
             default_num_domains_value = str(limit_obj.get('value', 10))
-        elif default_num_domains_value_from_prefs is not None: # Fallback to direct value if label is invalid
+        elif default_num_domains_value_from_prefs is not None:
             default_num_domains_value = str(default_num_domains_value_from_prefs)
-        else: # Ultimate fallback
+        else:
             default_num_domains_value = "10"
-    elif default_num_domains_value_from_prefs is not None: # No label, but direct value exists
+    elif default_num_domains_value_from_prefs is not None:
         default_num_domains_value = str(default_num_domains_value_from_prefs)
-    elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]: # Fallback to first preset's value
+    elif num_domains_presets_raw and isinstance(num_domains_presets_raw[0], dict) and 'value' in num_domains_presets_raw[0]:
         default_num_domains_value = str(num_domains_presets_raw[0].get('value', 10))
-    else: # Ultimate fallback if presets are empty or malformed
+    else:
         default_num_domains_value = "10"
     
     
@@ -527,6 +490,7 @@ def main():
         resized_logo_pil = logo_image_pil.resize((new_width, new_height), resampling_filter)
         logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(new_width, new_height))
         logo_label.configure(image=logo_ctk_image)
+        logo_label.image = logo_ctk_image  # keep reference to prevent garbage collection
     except FileNotFoundError:
         logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
     except Exception as e:
