@@ -38,10 +38,20 @@ class TestBackendLogic(unittest.TestCase):
         self.assertEqual(domain2, "core.com")
 
     def test_check_availability_helper(self):
-        with patch.object(mock_registrar, "check", return_value=(True, "Available (Mock)", 10.0)):
+        with patch.object(
+            backend_logic_module,
+            "simple_mock_domain_check",
+            return_value=(True, "Available (Mock)", 10.0),
+        ):
             result = _check_availability(
                 "test.com",
                 "Default Mock",
+                False,
+                "",
+                "",
+                "",
+                True,
+                "affid",
                 False,
                 False,
                 0,
