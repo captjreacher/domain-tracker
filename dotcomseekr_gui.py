@@ -18,7 +18,7 @@ except ImportError as e:
 
 import customtkinter
 from backend_logic import check_domain
-from config_utils import load_config, CONFIG_FILE_PATH as C_CONFIG_FILE_PATH
+from config_utils import load_config
 import threading
 import queue
 from PIL import Image
@@ -89,7 +89,7 @@ app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
 app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
 
 # --- Load Configuration ---
-config_data, load_status_message = load_config(path=C_CONFIG_FILE_PATH)
+config_data, load_status_message = load_config()
 # Ensure registrar_names is populated before creating combobox_registrar
 registrar_names = [r['name'] for r in config_data.get('registrars', []) if r.get('name')]
 if not registrar_names: registrar_names = ["Default Mock", "Namecheap API"]
@@ -181,7 +181,7 @@ def open_settings_window():
             if hasattr(current_settings_window, 'settings_saved_successfully') and current_settings_window.settings_saved_successfully:
                 log_message("Settings saved. Reloading and applying changes from main GUI...", "log_default")
 
-                config_data, reload_status_message = load_config(path=C_CONFIG_FILE_PATH)  # This reassigns the global config_data
+                config_data, reload_status_message = load_config()  # This reassigns the global config_data
                 if reload_status_message: log_message(reload_status_message, "error_domain")
 
                 # Update registrar combobox values, selection and state
