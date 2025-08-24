@@ -1,6 +1,6 @@
 import unittest
 
-from role_utils import determine_registrar_combobox
+from role_utils import determine_registrar_combobox, get_user_role
 
 class TestRoleUtils(unittest.TestCase):
     def test_admin_role_shows_all_registrars(self):
@@ -13,6 +13,9 @@ class TestRoleUtils(unittest.TestCase):
         self.assertIn("Reg1", values)
         self.assertIn("Reg2", values)
         self.assertEqual(default, "Reg1")
+
+    def test_get_user_role_defaults_to_user(self):
+        self.assertEqual(get_user_role({}), "user")
 
     def test_user_role_locks_first_registrar(self):
         config = {

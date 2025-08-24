@@ -5,14 +5,12 @@ from unittest.mock import patch
 from backend_logic import (
     check_domain,
     SYSTEM_MAX_VARIATIONS_PER_KEYWORD_GROUP,
-    is_domain_available,
     _expand_prefixes,
     _expand_suffixes,
     _build_domain,
     _check_availability,
 )
-import backend_logic as backend_logic_module
-from registrars import namecheap as namecheap_registrar, godaddy as godaddy_registrar
+from registrars import mock_registrar, namecheap as namecheap_registrar, godaddy as godaddy_registrar
 
 # Helper to count items in a generator
 def count_gen_items(gen):
@@ -75,11 +73,7 @@ class TestBackendLogic(unittest.TestCase):
         generated_domains = []
         mock_config = {"user_preferences": {"demo_account": False}}
         # Mock the check function to avoid actual lookups
-        with patch.object(
-            backend_logic_module,
-            "simple_mock_domain_check",
-            return_value=(True, "Available (Mock)", 10.0),
-        ):
+        with patch.object(mock_registrar, "check", return_value=(True, "Available (Mock)", 10.0)):
             for item in check_domain(prefixes, base, suffixes, extensions, config=mock_config):
                 if item[0] != "keyword_group_summary":
                     domain, available, status, search_url, buy_url = item
@@ -92,7 +86,7 @@ class TestBackendLogic(unittest.TestCase):
         extensions = "org"
         expected_domains = ["test.org"]
         mock_config = {'user_preferences': {'demo_account': False}}
-        with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
+        with patch.object(mock_registrar, 'check', return_value=(True, "Available (Mock)", 10.0)):
             generated_domains = [item[0] for item in check_domain("", base, "", extensions, config=mock_config) if item[0] != "keyword_group_summary"]
             self.assertListEqual(sorted(generated_domains), sorted(expected_domains))
 
@@ -109,8 +103,7 @@ class TestBackendLogic(unittest.TestCase):
         max_to_find = 3
         mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
-        with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)), \
-             patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(True, "Available (Mock)", 10.0)):
+        with patch.object(mock_registrar, 'check', return_value=(True, "Available (Mock)", 10.0)):
             results = list(check_domain(prefixes, base, suffixes, extensions, max_available_to_find=max_to_find, config=mock_config))
 
         available_domains_found = [item for item in results if item[0] != "keyword_group_summary" and item[1]]
@@ -124,7 +117,7 @@ class TestBackendLogic(unittest.TestCase):
         extensions = "com,net,org,io,ai,dev"
         mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
 
-        with patch.object(backend_logic_module, 'simple_mock_domain_check', return_value=(False, "Taken (Mock)", 10.0)):
+        with patch.object(mock_registrar, 'check', return_value=(False, "Taken (Mock)", 10.0)):
             results = list(check_domain(prefixes, base, suffixes, extensions, config=mock_config))
 
         limit_message_received = any(item[0] == "system_limit" for item in results)
@@ -161,12 +154,10 @@ class TestBackendLogic(unittest.TestCase):
                            'purchase_url_template': "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}&action=addtocart"
                        }]}
 
-        with patch.object(backend_logic_module, 'is_domain_available', return_value=(True, "Available", 10.0)):
+        with patch.object(namecheap_registrar, 'check', return_value=(True, "Available", 10.0)):
             results = list(check_domain(
                 "", base, "", "com",
                 registrar_choice="Namecheap API",
-                nc_api_key="dummy", nc_api_user="dummy", nc_client_ip="dummy",
-                nc_affiliate_id=affiliate_id,
                 config=mock_config
             ))
         domain_result = next((item for item in results if item[0] == "affiliate.com"), None)
@@ -187,26 +178,23 @@ class TestBackendLogic(unittest.TestCase):
                            'purchase_url_template': 'https://www.godaddy.com/domainsearch/buy?domainToCheck={domain}'
                        }]}
 
-        with patch.object(
-            backend_logic_module,
-            "simple_mock_domain_check",
-            return_value=(True, "Available (Mock)", 10.0),
-        ):
+        with patch.object(godaddy_registrar, "check", return_value=(True, "Available (Mock)", 10.0)):
             results = list(check_domain("", base, "", "com", registrar_choice="GoDaddy", config=mock_config))
 
         domain_result = next((item for item in results if item[0] == "godaddy.com"), None)
         self.assertIsNotNone(domain_result)
         domain, available, status, search_url, buy_url = domain_result
         self.assertTrue(available)
-        self.assertIn("godaddy.com", buy_url)
+        self.assertEqual(search_url, "https://www.godaddy.com/domainsearch/find?domainToCheck=godaddy.com")
+        self.assertEqual(buy_url, "https://www.godaddy.com/domainsearch/buy?domainToCheck=godaddy.com")
 
     def test_price_filter_and_number_exclusion(self):
         mock_config = {"user_preferences": {"demo_account": False}}
 
         # Price filtering: mocked price 200 > max_price 50 -> no domain results
         with patch.object(
-            backend_logic_module,
-            "simple_mock_domain_check",
+            mock_registrar,
+            "check",
             return_value=(True, "Available (Mock)", 200.0),
         ):
             results = list(check_domain("", "price", "", "com", max_price=50, config=mock_config))
@@ -215,8 +203,8 @@ class TestBackendLogic(unittest.TestCase):
 
         # Exclude numbers: domain contains '1' and should be skipped
         with patch.object(
-            backend_logic_module,
-            "simple_mock_domain_check",
+            mock_registrar,
+            "check",
             return_value=(True, "Available (Mock)", 10.0),
         ):
             results = list(check_domain("", "no1", "", "com", exclude_numbers=True, config=mock_config))
