@@ -121,14 +121,17 @@ def load_config(path: str = "config.json"):
         (config_data, status_message). ``status_message`` is ``None`` if
         successful, or an error/warning string if issues occurred.
     """
-    print(f"DEBUG_CONFIG: load_config called. CWD: {os.getcwd()}")
+    logger.debug("load_config called. CWD: %s", os.getcwd())
     absolute_config_path = os.path.abspath(path)
-    print(f"DEBUG_CONFIG: load_config - Effective path: {absolute_config_path}")
+    logger.debug("load_config - Effective CONFIG_FILE_PATH: %s", absolute_config_path)
     status_message = None
     try:
         if not os.path.exists(path):
             status_message = f"Warning: Config file not found at {absolute_config_path}. Creating with default settings."
-            print(f"DEBUG_CONFIG: load_config - {absolute_config_path} NOT found. Will create with default settings.")
+            logger.debug(
+                "load_config - %s NOT found. Will create with default settings.",
+                absolute_config_path,
+            )
             config_copy = apply_external_credentials(json.loads(json.dumps(DEFAULT_CONFIG)))
             save_config(config_copy, path=path)  # Create with defaults if not exists
             return config_copy, status_message
@@ -137,9 +140,6 @@ def load_config(path: str = "config.json"):
         try:
             with open(path, 'r') as f_raw:
                 raw_content = f_raw.read()
-            print(
-                f"DEBUG_CONFIG: load_config - Raw content of {absolute_config_path} (first 500 chars):\n{raw_content[:500]}"
-            )
             logger.debug(
                 "load_config - Raw content of %s (first 500 chars):\n%s",
                 absolute_config_path,
@@ -193,7 +193,10 @@ def load_config(path: str = "config.json"):
         #     status_message += f"Unknown keys ignored: {', '.join(extra_keys)}. "
 
         apply_external_credentials(config_data)
-        print(f"DEBUG_CONFIG: load_config - Returning user_preferences: {config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA')}")
+        logger.debug(
+            "load_config - Returning user_preferences: %s",
+            config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_CONFIG_DATA'),
+        )
         return config_data, status_message
 
     except FileNotFoundError: # This case is handled by os.path.exists, but as a safeguard
@@ -204,7 +207,7 @@ def load_config(path: str = "config.json"):
         status_message = (
             f"Error: Could not decode JSON from {path}. File may be corrupted. Using default settings. Details: {e}"
         )
-        print(status_message)
+        logger.error(status_message)
         return DEFAULT_CONFIG, status_message
     except Exception as e:
         status_message = f"An unexpected error occurred while loading config: {e}. Using default settings."
@@ -214,18 +217,19 @@ def load_config(path: str = "config.json"):
 
 def save_config(data, path: str = "config.json"):
     """Saves the given data to ``path`` as JSON."""
-    print(f"DEBUG_CONFIG: save_config called. CWD: {os.getcwd()}")
+    logger.debug("save_config called. CWD: %s", os.getcwd())
     absolute_config_path = os.path.abspath(path)
-    print(f"DEBUG_CONFIG: save_config - Attempting to save to: {absolute_config_path}")
-    print(
-        f"DEBUG_CONFIG: save_config - Data for user_preferences: {data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE')}"
+    logger.debug("save_config - Attempting to save to: %s", absolute_config_path)
+    logger.debug(
+        "save_config - Data for user_preferences: %s",
+        data.get('user_preferences', 'USER_PREFS_KEY_MISSING_IN_DATA_TO_SAVE'),
     )
     try:
         with open(path, 'w') as f:
             json.dump(data, f, indent=2)
         # print(f"Configuration saved to {path}") # Original debug print, removed per new spec
     except Exception as e:
-        print(f"Error saving configuration to {absolute_config_path}: {e}")  # Used absolute_config_path here
+        logger.error("Error saving configuration to %s: %s", absolute_config_path, e)
 
 if __name__ == '__main__':
     # Test functions

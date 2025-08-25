@@ -3,7 +3,6 @@
 
 import logging
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 try:
@@ -55,9 +54,23 @@ class Tooltip:
             self.tooltip_label.destroy()
             self.tooltip_label = None
 
-app = None  # will be initialized in main()
-left_frame = None
-toggle_button_frame = None
+# Set appearance mode and default color theme
+customtkinter.set_appearance_mode("dark")
+customtkinter.set_default_color_theme("dark-blue")
+
+# Create the main application window
+app = customtkinter.CTk()
+
+# --- Custom Font Definition (with fallback) ---
+try:
+    powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
+except Exception as e:
+    logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
+    powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
+widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
+
+# --- Global Panel State ---
+is_left_panel_collapsed = False
 collapse_expand_button = None
 is_left_panel_collapsed = False
 demo_label = None
@@ -97,7 +110,7 @@ def log_message(message, tag=None):
         log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
         log_label.pack(side="left", anchor="w")
     else:
-        print(f"Log (output frame not ready): {message}")
+        logger.info("Log (output frame not ready): %s", message)
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
     is_left_panel_collapsed = not is_left_panel_collapsed
@@ -215,6 +228,79 @@ def open_help_window():
         app.help_window = HelpWindow(app); app.help_window.grab_set()
     else: app.help_window.focus()
 
+# --- Main Layout Frames ---
+left_frame = customtkinter.CTkScrollableFrame(
+    master=app,
+    width=500,
+    fg_color="transparent",
+    label_text="Controls & Inputs",
+    label_font=widget_font,
+    label_text_color="#ff4f00",
+)
+left_frame.pack(side="left", fill="both", expand=True, padx=(10, 0), pady=(10, 10))
+toggle_button_frame = customtkinter.CTkFrame( master=app, width=30, fg_color="transparent")
+toggle_button_frame.pack(side="left", fill="y", padx=0, pady=(10,10))
+collapse_expand_button = customtkinter.CTkButton( master=toggle_button_frame, text="◄", width=28, height=50, font=widget_font, fg_color="#4A4A4A", hover_color="#6A6A6A", command=toggle_left_panel_visibility)
+collapse_expand_button.pack(anchor="n", pady=10, expand=False)
+right_frame = customtkinter.CTkFrame(app, width=250, fg_color="transparent")
+right_frame.pack(side="left", fill="both", padx=(5, 10), pady=(10, 10))
+right_frame.grid_rowconfigure(0, weight=1)
+right_frame.grid_rowconfigure(1, weight=0)
+right_frame.grid_rowconfigure(2, weight=0)
+right_frame.grid_columnconfigure(0, weight=1)
+bottom_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent", height=100)
+bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
+buttons_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+buttons_frame.grid(row=1, column=0, sticky="ew", pady=(5,0))
+logo_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+logo_frame.grid(row=2, column=0, sticky="s", pady=(5,0))
+logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
+# Construct path to logo relative to the script's location for robustness
+script_dir = os.path.dirname(os.path.abspath(__file__))
+LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
+try:
+    logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
+    logo_image_pil = Image.open(LOGO_FILE_PATH)
+
+    # Resize the logo to 150px width, maintaining aspect ratio
+    original_width, original_height = logo_image_pil.size
+    aspect_ratio = original_height / original_width
+    new_width = 150
+    new_height = int(new_width * aspect_ratio)
+
+    resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
+    resized_logo_pil = logo_image_pil.resize((new_width, new_height), resampling_filter)
+    logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(new_width, new_height))
+    logo_label.configure(image=logo_ctk_image)
+except FileNotFoundError:
+    logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+except Exception as e:
+    logo_label.configure(
+        text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]",
+        text_color="red",
+        font=("Arial", 8),
+        wraplength=TARGET_PANEL_WIDTH - 10,
+    )
+    logger.error("Logo loading error: %s", e)
+logo_label.pack(pady=5, padx=10)
+top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
+top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
+
+bottom_right_frame.grid_columnconfigure(0, weight=1)
+bottom_right_frame.grid_columnconfigure(1, weight=1)
+
+# --- Bottom Left Buttons ---
+settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+settings_button.pack(side="left", pady=(10,5), padx=5)
+help_faq_button = customtkinter.CTkButton(buttons_frame, text="Help/FAQ", command=open_help_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
+help_faq_button.pack(side="left", pady=(10,5), padx=5)
+print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000", font=("Arial", 12, "bold"), command=lambda: open_print_window())
+print_button_bottom.pack(side="left", pady=(10,5), padx=5)
+
+# --- Bottom Right Logo ---
+logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+logo_frame.grid(row=0, column=1, sticky="e")
+
 results_data = []
 
 def open_print_window():
@@ -251,7 +337,9 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
                                min_price, max_price, expired, pending_delete):
-    print(f"DEBUG domain_check_thread_target: registrar_choice = '{registrar_choice}'")
+    logger.debug(
+        "domain_check_thread_target: registrar_choice = '%s'", registrar_choice
+    )
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
@@ -402,7 +490,7 @@ def main():
     try:
         powered_by_font = customtkinter.CTkFont(family="Poppins Light", size=20, slant="italic")
     except Exception as e:
-        print(f"Poppins Light font not found or error loading: {e}. Using system sans-serif.")
+        logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
         powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
     widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
     
@@ -477,7 +565,7 @@ def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
     try:
-        print(f"DEBUG_GUI: Attempting to load logo from: {LOGO_FILE_PATH}") # Debug print for path
+        logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
         logo_image_pil = Image.open(LOGO_FILE_PATH)
     
         # Resize the logo to 150px width, maintaining aspect ratio
@@ -494,7 +582,13 @@ def main():
     except FileNotFoundError:
         logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
     except Exception as e:
-        logo_label.configure(text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]", text_color="red", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10); print(f"Logo loading error: {e}")
+        logo_label.configure(
+            text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]",
+            text_color="red",
+            font=("Arial", 8),
+            wraplength=TARGET_PANEL_WIDTH - 10,
+        )
+        logger.error("Logo loading error: %s", e)
     logo_label.pack(pady=5, padx=10)
     top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
     top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
@@ -751,4 +845,8 @@ def main():
     app.mainloop()
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    )
     main()

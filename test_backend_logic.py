@@ -188,6 +188,21 @@ class TestBackendLogic(unittest.TestCase):
         self.assertEqual(search_url, "https://www.godaddy.com/domainsearch/find?domainToCheck=godaddy.com")
         self.assertEqual(buy_url, "https://www.godaddy.com/domainsearch/buy?domainToCheck=godaddy.com")
 
+    def test_check_domain_logs_debug(self):
+        mock_config = {'user_preferences': {'demo_account': False}, 'registrars': []}
+        with patch.object(
+            backend_logic_module,
+            'simple_mock_domain_check',
+            return_value=(False, 'Taken (Mock)', 10.0),
+        ):
+            with self.assertLogs('backend_logic', level='DEBUG') as cm:
+                gen = check_domain("", "logtest", "", "com", config=mock_config)
+                try:
+                    next(gen)
+                except StopIteration:
+                    pass
+        self.assertTrue(any('registrar_choice' in msg for msg in cm.output))
+
     def test_price_filter_and_number_exclusion(self):
         mock_config = {"user_preferences": {"demo_account": False}}
 

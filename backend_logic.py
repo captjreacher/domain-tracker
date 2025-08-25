@@ -255,7 +255,15 @@ def check_domain(
     expired=False,
     pending_delete=False,
 ):
-    print(f"DEBUG check_domain: registrar_choice = '{registrar_choice}'")
+    logger.debug("check_domain: registrar_choice = '%s'", registrar_choice)
+    logger.debug("check_domain: nc_api_user = '%s'", nc_api_user)
+    logger.debug(
+        "check_domain: nc_api_key = '%s'",
+        (nc_api_key[:5] + '...' if nc_api_key else ''),
+    )
+    logger.debug("check_domain: nc_client_ip = '%s'", nc_client_ip)
+    logger.debug("check_domain: nc_use_sandbox = %s", nc_use_sandbox)
+    logger.debug("check_domain: nc_affiliate_id = '%s'", nc_affiliate_id)
     if not base_keyword.strip():
         return
 
