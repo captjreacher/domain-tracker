@@ -336,8 +336,23 @@ def check_domain(
     expired=False,
     pending_delete=False,
 ):
-    logger.debug("check_domain called with registrar_choice=%s", registrar_choice)
+    # Extract Namecheap API credentials from config
+    nc_api_user = config.get("namecheap_api_user", "") if config else ""
+    nc_api_key = config.get("namecheap_api_key", "") if config else ""
+    nc_client_ip = config.get("namecheap_client_ip", "") if config else ""
+    nc_use_sandbox = config.get("namecheap_use_sandbox", True) if config else True
+    nc_affiliate_id = config.get("namecheap_affiliate_id", "") if config else ""
+    can_use_live_check = all([nc_api_user, nc_api_key, nc_client_ip]) and registrar_choice == "Namecheap API"
 
+    logger.debug("check_domain: registrar_choice = '%s'", registrar_choice)
+    logger.debug("check_domain: nc_api_user = '%s'", nc_api_user)
+    logger.debug(
+        "check_domain: nc_api_key = '%s'",
+        (nc_api_key[:5] + '...' if nc_api_key else ''),
+    )
+    logger.debug("check_domain: nc_client_ip = '%s'", nc_client_ip)
+    logger.debug("check_domain: nc_use_sandbox = %s", nc_use_sandbox)
+    logger.debug("check_domain: nc_affiliate_id = '%s'", nc_affiliate_id)
     if not base_keyword.strip():
         return
 
@@ -417,7 +432,13 @@ def check_domain(
                         pending_delete,
                         min_price,
                         max_price,
-                        config or {},
+                        config,
+                        can_use_live_check,
+                        nc_api_user,
+                        nc_api_key,
+                        nc_client_ip,
+                        nc_use_sandbox,
+                        nc_affiliate_id,
                     )
                     if result is None:
                         continue
