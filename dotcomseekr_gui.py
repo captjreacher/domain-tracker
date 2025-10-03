@@ -609,6 +609,9 @@ def main():
     app.joiner_before_var = customtkinter.IntVar(master=app, value=0)
     app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
     app.joiner_both_var = customtkinter.IntVar(master=app, value=0)
+    app.ai_prefix_var = customtkinter.IntVar(master=app, value=0)
+    app.ai_keyword_var = customtkinter.IntVar(master=app, value=0)
+    app.ai_suffix_var = customtkinter.IntVar(master=app, value=0)
     
     # --- Load Configuration ---
     config_data, load_status_message = load_config()
@@ -722,12 +725,48 @@ def main():
     seek_params_group_frame.pack(pady=(20, 15), padx=0, fill='x', anchor='n')
     seek_params_title = customtkinter.CTkLabel( master=seek_params_group_frame, text="Enter Your Domain Variables below", font=widget_font, text_color="#ff4f00")
     seek_params_title.pack(pady=(5,10), padx=10, anchor='w')
+    ai_info_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="#1A1A1A", corner_radius=6)
+    ai_info_frame.pack(pady=(5, 10), padx=10, fill='x')
+    ai_info_title = customtkinter.CTkLabel(
+        master=ai_info_frame,
+        text="AI Search Enhancements",
+        text_color="#ffba6a",
+        font=customtkinter.CTkFont(size=13, weight="bold"),
+        anchor="w",
+        justify="left",
+    )
+    ai_info_title.pack(fill='x', padx=10, pady=(8, 2))
+    ai_info_description = customtkinter.CTkLabel(
+        master=ai_info_frame,
+        text=(
+            "DotcomSeekr can call the built-in AI helper (via your configured API key) "
+            "to propose contextual prefixes, keyword synonyms, and suffixes before a search. "
+            "Use the toggles below to choose which parts of the query AI may expand."
+        ),
+        text_color="#E0E0E0",
+        font=customtkinter.CTkFont(size=11),
+        wraplength=TARGET_PANEL_WIDTH - 40,
+        justify="left",
+        anchor="w",
+    )
+    ai_info_description.pack(fill='x', padx=10, pady=(0, 10))
+
     prefix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     prefix_frame.pack(pady=(5,2), padx=10, fill='x')
     label_prefixes = customtkinter.CTkLabel( master=prefix_frame, text="Prefixes:", text_color="#FFFFFF", width=80 )
     label_prefixes.pack(side="left", padx=(0,5))
     entry_prefixes = customtkinter.CTkEntry( master=prefix_frame, placeholder_text="e.g., my, the (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_prefixes.pack(side="left", expand=True, fill="x")
+    ai_prefix_switch = customtkinter.CTkSwitch(
+        master=prefix_frame,
+        text="AI Boost",
+        variable=app.ai_prefix_var,
+        onvalue=1,
+        offvalue=0,
+        fg_color="#ff4f00",
+    )
+    ai_prefix_switch.pack(side="left", padx=(10, 0))
+    Tooltip(ai_prefix_switch, "Allow the AI helper to suggest extra prefixes that fit each keyword before searching.", app)
     Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword. Use '*' for wildcard.", app) # Tooltip updated
     keyword_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     keyword_frame.pack(pady=2, padx=10, fill='x')
@@ -735,6 +774,16 @@ def main():
     label_keywords.pack(side="left", padx=(0,5))
     entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite (one per line or comma-sep)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_keywords.pack(side="left", expand=True, fill="x")
+    ai_keyword_switch = customtkinter.CTkSwitch(
+        master=keyword_frame,
+        text="AI Synonyms",
+        variable=app.ai_keyword_var,
+        onvalue=1,
+        offvalue=0,
+        fg_color="#ff4f00",
+    )
+    ai_keyword_switch.pack(side="left", padx=(10, 0))
+    Tooltip(ai_keyword_switch, "Allow AI to propose synonym swaps for each keyword before running the search.", app)
     Tooltip(entry_keywords, "Enter one or more base keywords, comma-separated or one per line. '*' not allowed here.", app) # Tooltip updated
     suffix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     suffix_frame.pack(pady=2, padx=10, fill='x')
@@ -742,6 +791,16 @@ def main():
     label_suffixes.pack(side="left", padx=(0,5))
     entry_suffixes = customtkinter.CTkEntry( master=suffix_frame, placeholder_text="e.g., -app, -store (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_suffixes.pack(side="left", expand=True, fill="x")
+    ai_suffix_switch = customtkinter.CTkSwitch(
+        master=suffix_frame,
+        text="AI Boost",
+        variable=app.ai_suffix_var,
+        onvalue=1,
+        offvalue=0,
+        fg_color="#ff4f00",
+    )
+    ai_suffix_switch.pack(side="left", padx=(10, 0))
+    Tooltip(ai_suffix_switch, "Allow the AI helper to suggest extra suffix ideas in context with the keyword.", app)
     Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword. Use '*' for wildcard.", app) # Tooltip updated
     tld_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     tld_frame.pack(pady=2, padx=10, fill='x')
