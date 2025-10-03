@@ -385,28 +385,35 @@ def process_results_queue(results_queue):
     try:
         show_only_available = filter_available_switch_var.get() == 1
         item = results_queue.get_nowait()
-        item_type, data = item if item else (None, None)
-        if item is None or item_type == "stopped":
-            if item_type == "stopped":
-                _, _, message = data if data and len(data) == 3 else (None, None, "Operation stopped.")
-                log_message(message, "error_domain")
+
+        if item is None:
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
-            # Removed email notification part as feature was removed
             return
+
+        item_type = item[0]
+
+        if item_type == "stopped":
+            message = item[2] if len(item) > 2 and item[2] else "Operation stopped."
+            log_message(message, "error_domain")
+            button_start.configure(state="normal", text="Start Checking")
+            button_stop.configure(state="disabled", text="Stop Checking")
+            if app.stop_event: app.stop_event.clear(); app.stop_event = None
+            return
+
         if item_type == "info":
-            log_message(data.replace("LOG: ", ""), "log_default")
+            log_message(item[1].replace("LOG: ", ""), "log_default")
         elif item_type == "result":
-            domain, available, status, search_url, buy_url = data
+            domain, available, status, search_url, buy_url = item[1]
             results_data.append((domain, available, status, search_url, buy_url))
             if not (show_only_available and not available):
                 display_formatted_result(domain, available, status, search_url, buy_url)
         elif item_type == "system_limit":
-            original_keyword, limit_message = data[1], data[2]
+            original_keyword, limit_message = item[1], item[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
         elif item_type == "final_summary":
-            stats = data
+            stats = item[1]
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
             summary_message = (f"RECONCILIATION (End of Run):\n"
                 f"- Max Records Setting (per keyword group): {stats['max_records_setting'] if stats['max_records_setting'] > 0 else 'All'}\n"
@@ -414,8 +421,11 @@ def process_results_queue(results_queue):
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
+
         app.after(100, process_results_queue, results_queue)
-    except queue.Empty: app.after(100, process_results_queue, results_queue)
+
+    except queue.Empty:
+        app.after(100, process_results_queue, results_queue)
     except Exception as e:
         log_message(f"Error processing GUI update: {str(e)}", "error_domain")
         app.after(100, process_results_queue, results_queue)
