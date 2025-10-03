@@ -44,9 +44,9 @@
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "",
-    "namecheap_api_username": "",
-    "namecheap_client_ip": "",
+    "namecheap_api_key": "5b2c7f5418e941218b4cd1a032d2d7b7",
+    "namecheap_api_username": "mikegrobinson",
+    "namecheap_client_ip": "47.72.219.0",
     "namecheap_use_sandbox": false,
     "namecheap_affiliate_id": "",
     "demo_account": false
