@@ -67,6 +67,22 @@ try:
 except Exception as e:
     logger.warning("Poppins Light font not found or error loading: %s. Using system sans-serif.", e)
     powered_by_font = customtkinter.CTkFont(family="Arial", size=18, slant="italic")
+
+try:
+    interface_font_family = "Inter"
+    result_title_font = customtkinter.CTkFont(family=interface_font_family, size=15, weight="bold")
+    result_detail_font = customtkinter.CTkFont(family=interface_font_family, size=12)
+    badge_font = customtkinter.CTkFont(family=interface_font_family, size=11, weight="bold")
+    log_body_font = customtkinter.CTkFont(family=interface_font_family, size=12)
+    log_header_font = customtkinter.CTkFont(family=interface_font_family, size=13, weight="bold")
+except Exception as e:
+    logger.warning("Inter font not found or error loading: %s. Falling back to Arial.", e)
+    result_title_font = customtkinter.CTkFont(family="Arial", size=15, weight="bold")
+    result_detail_font = customtkinter.CTkFont(family="Arial", size=12)
+    badge_font = customtkinter.CTkFont(family="Arial", size=11, weight="bold")
+    log_body_font = customtkinter.CTkFont(family="Arial", size=12)
+    log_header_font = customtkinter.CTkFont(family="Arial", size=13, weight="bold")
+
 widget_font = customtkinter.CTkFont(family="Arial", size=12, weight="bold")
 
 # --- Global Panel State ---
@@ -87,6 +103,21 @@ entry_max_results = None
 combobox_registrar = None
 user_role = "user"
 
+results_data = []
+
+RESULT_CARD_BG = "#1F2330"
+RESULT_CARD_BORDER = "#30394A"
+RESULT_CARD_HOVER = "#283042"
+LOG_CARD_BG = "#191D26"
+LOG_CARD_BORDER = "#2A3140"
+LOG_ICON_MAP = {
+    "error_domain": ("⛔", "#F16B6F"),
+    "available_domain": ("✅", "#45D0A3"),
+    "warning_message": ("⚠", "#FFB74D"),
+    "log_default": ("ℹ", "#64B5F6"),
+}
+DEFAULT_LOG_ICON = ("•", "#9FA6B2")
+
 TARGET_PANEL_WIDTH = 250
 
 # --- Functions for GUI Logic ---
@@ -97,18 +128,76 @@ def create_clickable_label(parent, text, url):
     label.pack(side="left", padx=(5, 10))
     label.bind("<Button-1>", lambda e: webbrowser.open_new_tab(url))
     return label
+def _output_wraplength():
+    if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_width'):
+        width = output_scrollable_frame.winfo_width()
+        if width <= 0 and hasattr(output_scrollable_frame, '_parent_canvas'):
+            width = output_scrollable_frame._parent_canvas.winfo_width()
+        return max(width - 60, 320)
+    return 420
+
+
+def clear_output_panel():
+    global results_data
+    if 'output_scrollable_frame' not in globals() or not output_scrollable_frame:
+        return
+    for child in output_scrollable_frame.winfo_children():
+        child.destroy()
+    results_data.clear()
+    logger.info("Results panel cleared via UI.")
+
+
 def log_message(message, tag=None):
     if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
-        log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-        log_entry_frame.pack(fill="x", pady=0, padx=5)
+        log_card = customtkinter.CTkFrame(
+            output_scrollable_frame,
+            fg_color=LOG_CARD_BG,
+            border_color=LOG_CARD_BORDER,
+            border_width=1,
+            corner_radius=12,
+        )
+        log_card.pack(fill="x", pady=(4, 8), padx=12)
 
-        log_color = "#FFFFFF" # Default color
-        if tag == "error_domain": log_color = "#E74C3C"
-        elif tag == "available_domain": log_color = "#2ECC71"
-        elif tag == "warning_message": log_color = "#FFA500"
+        header_frame = customtkinter.CTkFrame(log_card, fg_color="transparent")
+        header_frame.pack(fill="x", padx=14, pady=(12, 6))
 
-        log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
-        log_label.pack(side="left", anchor="w")
+        icon_text, icon_color = LOG_ICON_MAP.get(tag, DEFAULT_LOG_ICON)
+        icon_label = customtkinter.CTkLabel(
+            header_frame,
+            text=icon_text,
+            text_color=icon_color,
+            font=log_header_font,
+            width=24,
+        )
+        icon_label.pack(side="left")
+
+        title_map = {
+            "error_domain": "Action Required",
+            "available_domain": "Summary",
+            "warning_message": "Heads Up",
+            "log_default": "Update",
+        }
+        title_text = title_map.get(tag, "Update")
+        header_label = customtkinter.CTkLabel(
+            header_frame,
+            text=title_text,
+            text_color="#E5EAF0",
+            font=log_header_font,
+        )
+        header_label.pack(side="left", padx=(6, 0))
+
+        body_label = customtkinter.CTkLabel(
+            log_card,
+            text=message,
+            text_color="#C6D4E0",
+            font=log_body_font,
+            wraplength=_output_wraplength(),
+            justify="left",
+        )
+        body_label.pack(fill="x", padx=14, pady=(0, 14))
+
+        if hasattr(output_scrollable_frame, '_parent_canvas'):
+            output_scrollable_frame._parent_canvas.yview_moveto(1.0)
     else:
         logger.info("Log (output frame not ready): %s", message)
 def toggle_left_panel_visibility():
@@ -228,8 +317,6 @@ def open_help_window():
         app.help_window = HelpWindow(app); app.help_window.grab_set()
     else: app.help_window.focus()
 
-results_data = []
-
 def open_print_window():
     if not PrintWindow:
         log_message("Error: PrintWindow class not available. Import might have failed.", "error_domain")
@@ -237,29 +324,94 @@ def open_print_window():
     print_window = PrintWindow(app, data_to_print=results_data)
     print_window.grab_set()
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
-    # This function will now create a frame for each result line
-    result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
-    output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+    if 'output_scrollable_frame' not in globals() or not output_scrollable_frame:
+        return
 
-    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
-    domain_label.pack(side="left", padx=(0, 10))
-    if is_available and search_url:
-        domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
-        Tooltip(domain_label, f"Click to view '{domain_name}'", app)
+    result_card = customtkinter.CTkFrame(
+        output_scrollable_frame,
+        fg_color=RESULT_CARD_BG,
+        border_color=RESULT_CARD_BORDER,
+        border_width=1,
+        corner_radius=14,
+    )
+    result_card.pack(fill="x", padx=12, pady=(4, 12))
 
-    status_color = "#2ECC71" if is_available else "#E74C3C"
-    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
-    status_label.pack(side="left", padx=(0, 10))
+    def _on_enter(_event):
+        result_card.configure(fg_color=RESULT_CARD_HOVER)
+
+    def _on_leave(_event):
+        result_card.configure(fg_color=RESULT_CARD_BG)
+
+    result_card.bind("<Enter>", _on_enter)
+    result_card.bind("<Leave>", _on_leave)
+
+    header_frame = customtkinter.CTkFrame(result_card, fg_color="transparent")
+    header_frame.pack(fill="x", padx=16, pady=(14, 6))
+
+    domain_text_color = "#9AD0FF" if is_available else "#E0E6ED"
+    domain_label = customtkinter.CTkLabel(
+        header_frame,
+        text=domain_name,
+        text_color=domain_text_color,
+        font=result_title_font,
+        cursor="hand2" if search_url else "arrow",
+    )
+    domain_label.pack(side="left", fill="x", expand=True)
+
+    if search_url:
+        domain_label.bind("<Button-1>", lambda _e, url=search_url: webbrowser.open_new_tab(url))
+        Tooltip(domain_label, f"Open search result for '{domain_name}'.", app)
+
+    status_text = "Available" if is_available else "Unavailable"
+    status_colors = {
+        True: ("#1ABC9C", "#0F5243"),
+        False: ("#FF6B6B", "#581C1C"),
+    }
+    status_fg, status_bg = status_colors[is_available]
+    status_badge = customtkinter.CTkLabel(
+        header_frame,
+        text=status_text.upper(),
+        text_color=status_fg,
+        fg_color=status_bg,
+        corner_radius=18,
+        font=badge_font,
+        padx=12,
+        pady=4,
+    )
+    status_badge.pack(side="right")
+
+    body_frame = customtkinter.CTkFrame(result_card, fg_color="transparent")
+    body_frame.pack(fill="x", padx=16, pady=(0, 16))
+
+    status_label = customtkinter.CTkLabel(
+        body_frame,
+        text=status_msg,
+        text_color="#C7D2E2",
+        font=result_detail_font,
+        wraplength=_output_wraplength(),
+        justify="left",
+    )
+    status_label.pack(side="left", fill="x", expand=True)
 
     if is_available and buy_url:
-        buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
-                                             command=lambda url=buy_url: webbrowser.open_new_tab(url),
-                                             fg_color="#2ECC71", hover_color="#27AE60")
-        buy_button.pack(side="right", padx=(10, 0))
+        action_frame = customtkinter.CTkFrame(body_frame, fg_color="transparent")
+        action_frame.pack(side="right", padx=(12, 0))
 
-    spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
-    spacer.pack(side="left", expand=True, fill="x")
+        buy_button = customtkinter.CTkButton(
+            action_frame,
+            text="Purchase",
+            width=110,
+            height=32,
+            fg_color="#00C48C",
+            hover_color="#00A97A",
+            command=lambda url=buy_url: webbrowser.open_new_tab(url),
+            font=result_detail_font,
+        )
+        buy_button.pack()
+        Tooltip(buy_button, f"Purchase '{domain_name}' from the registrar.", app)
+
+    if hasattr(output_scrollable_frame, '_parent_canvas'):
+        output_scrollable_frame._parent_canvas.yview_moveto(1.0)
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
@@ -769,13 +921,48 @@ def main():
     powered_by_label.pack(side="bottom", pady=(20, 10), padx=0, anchor="s")
     
     # --- Output Area (now in top_right_frame) ---
-    output_scrollable_frame = customtkinter.CTkScrollableFrame(
+    output_panel = customtkinter.CTkFrame(
         master=top_right_frame,
-        fg_color="#2B2B2B",
-        border_width=2,
-        border_color="#333333"
+        fg_color="#141821",
+        corner_radius=18,
+        border_color="#2A3140",
+        border_width=1,
     )
-    output_scrollable_frame.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+    output_panel.pack(side="top", fill="both", expand=True, padx=0, pady=0)
+
+    output_header = customtkinter.CTkFrame(output_panel, fg_color="transparent")
+    output_header.pack(fill="x", padx=20, pady=(16, 4))
+
+    results_title = customtkinter.CTkLabel(
+        output_header,
+        text="Results Overview",
+        text_color="#F1F5FB",
+        font=result_title_font,
+    )
+    results_title.pack(side="left")
+
+    clear_button = customtkinter.CTkButton(
+        output_header,
+        text="Clear Panel",
+        width=110,
+        fg_color="#2F3746",
+        hover_color="#3B4558",
+        text_color="#E5EAF0",
+        font=result_detail_font,
+        command=clear_output_panel,
+    )
+    clear_button.pack(side="right")
+    Tooltip(clear_button, "Remove all messages and results from the panel.", app)
+
+    output_scrollable_frame = customtkinter.CTkScrollableFrame(
+        master=output_panel,
+        fg_color="#141821",
+        corner_radius=0,
+        scrollbar_button_color="#2F3746",
+        scrollbar_button_hover_color="#3B4558",
+    )
+    output_scrollable_frame.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 8))
+    output_scrollable_frame.grid_columnconfigure(0, weight=1)
 
     # Make created variables accessible globally before logging
     globals().update(locals())
