@@ -55,14 +55,16 @@ def apply_external_credentials(config_data):
     secrets file. The secrets file uses the same keys as the corresponding
     ``user_preferences`` fields, e.g. ``namecheap_api_key``.
     """
-
+    logger.debug("Applying external credentials...")
     # Load secrets from ``secrets.json`` if it exists
     try:
         if os.path.exists(SECRETS_FILE_PATH):
             with open(SECRETS_FILE_PATH, "r") as f:
                 secrets = json.load(f)
+            logger.debug("Loaded secrets from %s: %s", SECRETS_FILE_PATH, secrets)
         else:
             secrets = {}
+            logger.debug("Secrets file not found at %s.", SECRETS_FILE_PATH)
     except Exception as e:  # pragma: no cover - extremely rare
         logger.error("apply_external_credentials - Error reading secrets file: %s", e)
         secrets = {}
@@ -79,17 +81,25 @@ def apply_external_credentials(config_data):
     # Apply credentials for Namecheap registrar
     for registrar in config_data.get("registrars", []):
         if registrar.get("name") == "Namecheap API":
+            logger.debug("Found 'Namecheap API' registrar, applying credentials...")
             for key, (env_var, secret_key) in key_map.items():
                 env_val = os.getenv(env_var)
+                source = f"env var {env_var}"
                 if env_val is None:
                     env_val = secrets.get(secret_key)
+                    source = f"secret '{secret_key}'"
+
                 if env_val is not None:
+                    logger.debug("Found value for %s from %s.", key, source)
                     if key == "use_sandbox" and not isinstance(env_val, bool):
                         env_val = str(env_val).lower() in ("1", "true", "yes")
                     registrar[key] = env_val
+                else:
+                    logger.debug("No value found for %s from env or secrets.", key)
 
     # Mirror credentials into user_preferences for convenience
     user_prefs = config_data.setdefault("user_preferences", {})
+    logger.debug("Mirroring credentials into user_preferences...")
     for pref_key, (env_var, secret_key) in {
         "namecheap_api_key": ("NAMECHEAP_API_KEY", "namecheap_api_key"),
         "namecheap_api_username": ("NAMECHEAP_API_USERNAME", "namecheap_api_username"),
@@ -98,13 +108,19 @@ def apply_external_credentials(config_data):
         "namecheap_affiliate_id": ("NAMECHEAP_AFFILIATE_ID", "namecheap_affiliate_id"),
     }.items():
         env_val = os.getenv(env_var)
+        source = f"env var {env_var}"
         if env_val is None:
             env_val = secrets.get(secret_key)
+            source = f"secret '{secret_key}'"
+
         if env_val is not None:
+            logger.debug("Found value for %s from %s.", pref_key, source)
             if pref_key == "namecheap_use_sandbox" and not isinstance(env_val, bool):
                 env_val = str(env_val).lower() in ("1", "true", "yes")
             user_prefs[pref_key] = env_val
-
+        else:
+            logger.debug("No value found for %s from env or secrets.", pref_key)
+    logger.debug("Finished mirroring credentials. Final user_prefs: %s", user_prefs)
     return config_data
 
 def load_config(path: str = "config.json"):

@@ -261,6 +261,7 @@ def check_domain(
     expired=False,
     pending_delete=False,
 ):
+    logger.debug("--- check_domain called with config: %s", config)
     user_prefs = config.get("user_preferences", {}) if config else {}
     nc_api_user = user_prefs.get("namecheap_api_username", "")
     nc_api_key = user_prefs.get("namecheap_api_key", "")
@@ -284,7 +285,6 @@ def check_domain(
     logger.debug("check_domain: nc_affiliate_id = '%s'", nc_affiliate_id)
     logger.debug("check_domain: is_demo_mode = %s", is_demo_mode)
     logger.debug("check_domain: can_use_live_check = %s", can_use_live_check)
-
     if not base_keyword.strip():
         return
 

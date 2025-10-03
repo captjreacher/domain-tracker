@@ -12,7 +12,7 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.geometry("700x600")
 
         self.config_data, _ = load_config()
-        logger.debug("SettingsWindow __init__ - Loaded self.config_data['user_preferences']: %s", self.config_data.get('user_preferences', 'USER_PREFS_KEY_MISSING'))
+        logger.debug("SettingsWindow __init__ - Loaded config_data: %s", self.config_data)
         self.unsaved_changes = False
         self.settings_saved_successfully = False
         self.initial_user_prefs = self.config_data.get('user_preferences', {}).copy()
@@ -148,6 +148,9 @@ class SettingsWindow(customtkinter.CTkToplevel):
             self.unsaved_changes = True; return
 
     def save_settings(self):
+        logger.debug("save_settings called.")
+        logger.debug("Initial user_preferences before save: %s", self.config_data.get('user_preferences'))
+
         # If user provides API credentials, automatically disable demo mode
         api_user = self.nc_api_user_entry.get()
         api_key = self.nc_api_key_entry.get()
@@ -159,6 +162,8 @@ class SettingsWindow(customtkinter.CTkToplevel):
         self.config_data['user_preferences']['namecheap_client_ip'] = self.nc_client_ip_entry.get()
         self.config_data['user_preferences']['namecheap_use_sandbox'] = bool(self.nc_use_sandbox_var.get())
         self.config_data['user_preferences']['demo_account'] = bool(self.demo_account_var.get())
+
+        logger.debug("Final user_preferences to be saved: %s", self.config_data.get('user_preferences'))
 
         feedback_label = None
         try:
