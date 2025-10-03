@@ -253,6 +253,12 @@ def _check_availability(
     min_price,
     max_price,
     config,
+    can_use_live_check,
+    nc_api_user,
+    nc_api_key,
+    nc_client_ip,
+    nc_use_sandbox,
+    nc_affiliate_id,
 ):
     use_live = (registrar_choice == "Namecheap API") and can_use_live_check(config)
 
