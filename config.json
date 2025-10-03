@@ -31,10 +31,6 @@
     {
       "label": "10 (Max)",
       "value": 10
-    },
-    {
-      "label": "Return 100",
-      "value": 100
     }
   ],
   "faqs": [
@@ -48,9 +44,9 @@
   "user_preferences": {
     "default_tlds_preset": "com,net,org",
     "default_num_domains_limit": 10,
-    "namecheap_api_key": "9aa9865d72604f02a0aaf02c8e08edaf",
-    "namecheap_api_username": "mikegrobinson",
-    "namecheap_client_ip": "118.92.189.116",
+    "namecheap_api_key": "",
+    "namecheap_api_username": "",
+    "namecheap_client_ip": "",
     "namecheap_use_sandbox": false,
     "namecheap_affiliate_id": "",
     "demo_account": false
