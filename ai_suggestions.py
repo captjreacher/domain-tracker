@@ -1,7 +1,10 @@
-"""Utility helpers for AI‑powered domain name suggestions."""
+"""Utility helpers for AI-powered domain name suggestions."""
+
+from __future__ import annotations
 
 import os
 from itertools import cycle
+from typing import Iterable, List
 
 try:
     import openai  # type: ignore
@@ -12,6 +15,19 @@ DEFAULT_PREFIXES = ["my", "get", "try", "the"]
 DEFAULT_SUFFIXES = ["hub", "app", "ly", "site"]
 DEFAULT_EXTENSIONS = [".com"]
 
+DEFAULT_SYNONYM_MAP: dict[str, list[str]] = {
+    "vibe": ["mood", "energy", "groove", "feel"],
+    "shop": ["store", "market", "boutique", "emporium"],
+    "tech": ["technology", "digital", "compute", "dev"],
+    "data": ["analytics", "insights", "info", "stats"],
+    "health": ["wellness", "fitness", "vital", "care"],
+    "learn": ["study", "teach", "academy", "educate"],
+    "build": ["create", "craft", "forge", "make"],
+    "cloud": ["sky", "host", "stack", "virtual"],
+    "ai": ["automation", "intelligence", "ml", "neural"],
+    "auto": ["drive", "motor", "car", "vehicle"],
+}
+
 def _call_openai(prompt: str, max_items: int) -> list[str]:
     """Attempt to call the OpenAI API to retrieve a list of suggestions.
 
@@ -20,6 +36,82 @@ def _call_openai(prompt: str, max_items: int) -> list[str]:
     """
     if not (openai and os.getenv("OPENAI_API_KEY")):
         return []
+
+
+def _normalise_items(items: Iterable[str], max_items: int) -> list[str]:
+    seen: set[str] = set()
+    normalised: list[str] = []
+    for raw in items:
+        item = raw.strip()
+        if not item:
+            continue
+        lowered = item.lower()
+        if lowered in seen:
+            continue
+        seen.add(lowered)
+        normalised.append(item)
+        if len(normalised) >= max_items:
+            break
+    return normalised
+
+
+def _fallback_synonyms(keyword: str, max_items: int) -> list[str]:
+    base = keyword.strip()
+    if not base:
+        return []
+    lower = base.lower()
+    synonyms: List[str] = []
+    if lower in DEFAULT_SYNONYM_MAP:
+        synonyms.extend(DEFAULT_SYNONYM_MAP[lower])
+    # Lightweight heuristics to create variations
+    if len(base) > 3:
+        synonyms.append(f"{base}ly")
+        synonyms.append(f"{base}ist")
+    if not base.endswith("s"):
+        synonyms.append(f"{base}s")
+    else:
+        synonyms.append(base.rstrip("s"))
+    return _normalise_items(synonyms, max_items)
+
+
+def suggest_prefixes(keyword: str, max_items: int = 5) -> list[str]:
+    """Return AI or fallback prefix ideas for the provided keyword."""
+
+    prompt = (
+        "Suggest short, brandable prefixes (1-8 characters) to combine with the "
+        f"domain keyword '{keyword}'. Return one idea per line without numbering."
+    )
+    prefixes = _call_openai(prompt, max_items)
+    if not prefixes:
+        prefixes = DEFAULT_PREFIXES
+    return _normalise_items(prefixes, max_items)
+
+
+def suggest_suffixes(keyword: str, max_items: int = 5) -> list[str]:
+    """Return AI or fallback suffix ideas for the provided keyword."""
+
+    prompt = (
+        "Suggest short, brandable suffixes (1-8 characters) to combine with the "
+        f"domain keyword '{keyword}'. Return one idea per line without numbering."
+    )
+    suffixes = _call_openai(prompt, max_items)
+    if not suffixes:
+        suffixes = DEFAULT_SUFFIXES
+    return _normalise_items(suffixes, max_items)
+
+
+def suggest_keyword_synonyms(keyword: str, max_items: int = 5) -> list[str]:
+    """Return synonym-style keyword variations for the provided keyword."""
+
+    prompt = (
+        "Provide alternative short keywords or synonyms that could replace the "
+        f"domain keyword '{keyword}'. Return one word or short phrase per line "
+        "without numbering."
+    )
+    suggestions = _call_openai(prompt, max_items)
+    if not suggestions:
+        suggestions = _fallback_synonyms(keyword, max_items)
+    return _normalise_items(suggestions, max_items)
     try:  # pragma: no cover - network call is not tested
         response = openai.ChatCompletion.create(
             model="gpt-3.5-turbo",

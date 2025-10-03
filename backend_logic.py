@@ -103,7 +103,7 @@ def is_domain_available(domain_name, nc_api_key, nc_api_user, nc_client_ip, nc_u
             return (False, f"Error: No DomainCheckResult for '{domain_name}' in API response. Overall API Status: {api_status_attr}", 0)
 
         is_avail_str = domain_check_result.get("Available")
-        price = round(random.uniform(5, 100), 2)
+        price = None  # Namecheap availability API does not provide pricing data.
 
         if is_avail_str == "true": return (True, "Available (Live Check)", price)
         elif is_avail_str == "false": return (False, "Taken (Live Check)", price)
@@ -131,44 +131,64 @@ def generate_smart_keyword_variations(base_keyword):
     return [base_keyword.strip()] if base_keyword.strip() else []
 
 
-def _expand_prefixes(prefixes_str):
-    """Expand comma separated prefixes including wildcard "*" values."""
-    raw_inputs = [p.strip() for p in prefixes_str.split(',') if p.strip()]
-    expanded = set()
-    if not raw_inputs:
-        expanded.add("")
+def _expand_prefixes(prefixes):
+    """Expand prefixes handling strings, iterables, and wildcard "*" values."""
+
+    if isinstance(prefixes, str):
+        items = [p.strip() for p in prefixes.split(',')]
     else:
-        for prefix in raw_inputs:
-            if "*" in prefix:
-                star = prefix.find("*")
-                before, after = prefix[:star], prefix[star + 1:]
-                for common in PREFIX_WILDCARD_COMMON_STRINGS:
-                    expanded.add(before + common + after)
-                for char in PREFIX_WILDCARD_SINGLE_CHARS:
-                    expanded.add(before + char + after)
-            else:
-                expanded.add(prefix)
-    return list(expanded) or [""]
+        items = [str(p).strip() for p in prefixes]
+
+    expanded = set()
+    include_blank = False
+
+    for prefix in items:
+        if prefix == "":
+            include_blank = True
+            continue
+        if "*" in prefix:
+            star = prefix.find("*")
+            before, after = prefix[:star], prefix[star + 1:]
+            for common in PREFIX_WILDCARD_COMMON_STRINGS:
+                expanded.add(before + common + after)
+            for char in PREFIX_WILDCARD_SINGLE_CHARS:
+                expanded.add(before + char + after)
+        else:
+            expanded.add(prefix)
+
+    if include_blank or not expanded:
+        expanded.add("")
+    return list(expanded)
 
 
-def _expand_suffixes(suffixes_str):
-    """Expand comma separated suffixes including wildcard "*" values."""
-    raw_inputs = [s.strip() for s in suffixes_str.split(',') if s.strip()]
-    expanded = set()
-    if not raw_inputs:
-        expanded.add("")
+def _expand_suffixes(suffixes):
+    """Expand suffixes handling strings, iterables, and wildcard "*" values."""
+
+    if isinstance(suffixes, str):
+        items = [s.strip() for s in suffixes.split(',')]
     else:
-        for suffix in raw_inputs:
-            if "*" in suffix:
-                star = suffix.find("*")
-                before, after = suffix[:star], suffix[star + 1:]
-                for common in SUFFIX_WILDCARD_COMMON_STRINGS:
-                    expanded.add(before + common + after)
-                for char in SUFFIX_WILDCARD_SINGLE_CHARS:
-                    expanded.add(before + char + after)
-            else:
-                expanded.add(suffix)
-    return list(expanded) or [""]
+        items = [str(s).strip() for s in suffixes]
+
+    expanded = set()
+    include_blank = False
+
+    for suffix in items:
+        if suffix == "":
+            include_blank = True
+            continue
+        if "*" in suffix:
+            star = suffix.find("*")
+            before, after = suffix[:star], suffix[star + 1:]
+            for common in SUFFIX_WILDCARD_COMMON_STRINGS:
+                expanded.add(before + common + after)
+            for char in SUFFIX_WILDCARD_SINGLE_CHARS:
+                expanded.add(before + char + after)
+        else:
+            expanded.add(suffix)
+
+    if include_blank or not expanded:
+        expanded.add("")
+    return list(expanded)
 
 
 def _build_domain(prefix, base, suffix, ext, before_joiner="", after_joiner=""):
@@ -224,7 +244,10 @@ def _check_availability(
         err = "Error: Namecheap API selected but credentials missing or incomplete. Using Mock." if registrar_choice == "Namecheap API" else ""
         is_avail, mock_status, price = simple_mock_domain_check(domain, expired=expired, pending_delete=pending_delete)
         status = f"{mock_status} (Fallback from: {err})" if err else f"{mock_status} ({registrar_choice})"
-    if not (min_price <= price <= max_price):
+    price_in_range = True
+    if price is not None:
+        price_in_range = min_price <= price <= max_price
+    if not price_in_range:
         return None
     registrar_config = next((r for r in config.get("registrars", []) if r.get("name") == registrar_choice), {}) if config else {}
     search_url = buy_url = ""
@@ -239,7 +262,12 @@ def _check_availability(
                 buy_url = registrar_module.purchase_url(domain, registrar_config)
             except Exception:  # pragma: no cover - defensive
                 pass
-    return (domain, is_avail, f"{status} - ${price:.2f}", search_url, buy_url)
+    if price is None:
+        price_text = "Price: check registrar"
+    else:
+        price_text = f"Price: ${price:.2f} (simulated)" if not can_use_live_check else f"Price: ${price:.2f}"
+
+    return (domain, is_avail, f"{status} - {price_text}", search_url, buy_url)
 
 def check_domain(
     prefixes_str,

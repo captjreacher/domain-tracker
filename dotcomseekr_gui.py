@@ -25,6 +25,11 @@ from PIL import Image
 import os
 import webbrowser
 from version import __version__
+from ai_suggestions import (
+    suggest_keyword_synonyms,
+    suggest_prefixes,
+    suggest_suffixes,
+)
 
 
 # --- Tooltip Helper Class ---
@@ -200,6 +205,18 @@ def log_message(message, tag=None):
             output_scrollable_frame._parent_canvas.yview_moveto(1.0)
     else:
         logger.info("Log (output frame not ready): %s", message)
+
+
+def configure_ai_helper_checkbox(checkbox_widget, variable):
+    """Update checkbox text based on AI helper state and keep it in sync."""
+
+    def _update_text():
+        checkbox_widget.configure(
+            text="turn off AI helper" if variable.get() == 1 else "turn on AI helper"
+        )
+
+    checkbox_widget.configure(command=_update_text)
+    _update_text()
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
     is_left_panel_collapsed = not is_left_panel_collapsed
@@ -415,51 +432,136 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
-                               min_price, max_price, expired, pending_delete):
+                               min_price, max_price, expired, pending_delete,
+                               use_ai_prefixes, use_ai_keywords, use_ai_suffixes):
     logger.debug(
         "domain_check_thread_target: registrar_choice = '%s'", registrar_choice
     )
     aggregated_total_checked = 0
     aggregated_total_available = 0
     max_to_find_overall = 0
+
+    def merge_ai_items(existing_values, ai_items):
+        values = list(existing_values)
+        seen = {item.lower() for item in values if isinstance(item, str) and item}
+        added = []
+        for idea in ai_items or []:
+            cleaned = idea.strip()
+            if not cleaned:
+                continue
+            lowered = cleaned.lower()
+            if lowered in seen:
+                continue
+            seen.add(lowered)
+            values.append(cleaned)
+            added.append(cleaned)
+        return values, added
+
     try:
         max_results_str = entry_max_results.get().strip()
         max_to_find_overall = int(max_results_str) if max_results_str.isdigit() and int(max_results_str) >= 0 else 0
         if not max_results_str.isdigit() or int(max_results_str) < 0:
-             results_queue.put(("info", f"LOG: Warning: Invalid 'Max Results' value '{max_results_str}'. Finding all available per keyword."))
+            results_queue.put(("info", f"LOG: Warning: Invalid 'Max Results' value '{max_results_str}'. Finding all available per keyword."))
+
         individual_keywords = [kw.strip() for kw in keywords_str.split(',') if kw.strip()]
         if not individual_keywords:
             results_queue.put(("info", "LOG: Please enter at least one base keyword."))
-            results_queue.put(None); return
+            results_queue.put(None)
+            return
+
+        processed_keyword_variants = set()
+
+        base_prefix_values = [p.strip() for p in prefixes_str.split(',') if p.strip()]
+        base_suffix_values = [s.strip() for s in suffixes_str.split(',') if s.strip()]
+        include_blank_prefix = not base_prefix_values
+        include_blank_suffix = not base_suffix_values
+
         for keyword_from_gui in individual_keywords:
             if "*" in keyword_from_gui:
                 results_queue.put(("info", f"LOG: Skipping keyword with literal '*': {keyword_from_gui}"))
                 continue
-            if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
+            if stop_event.is_set():
+                results_queue.put(("stopped", None, "Domain checking was stopped by the user."))
+                return
             results_queue.put(("info", f"LOG: --- Processing keyword: {keyword_from_gui} (Max available for this group: {max_to_find_overall if max_to_find_overall > 0 else 'All'}) ---"))
-            for item_from_backend in check_domain(
-                prefixes_str=prefixes_str, base_keyword=keyword_from_gui, suffixes_str=suffixes_str, extensions_str=tlds_str,
-                max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
-                stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
-                joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
-                exclude_numbers=exclude_numbers, max_chars=max_chars,
-                min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
-                item_type = item_from_backend[0]
-                if item_type == "keyword_group_summary":
-                    _, _, stats_dict = item_from_backend
-                    aggregated_total_checked += stats_dict["total_checked"]
-                    aggregated_total_available += stats_dict["available_found"]
-                elif item_type == "system_limit": results_queue.put(item_from_backend)
-                elif item_type == "stopped": results_queue.put(item_from_backend); return
-                else: results_queue.put(("result", item_from_backend))
-                if stop_event.is_set(): results_queue.put(("stopped", None, "Domain checking was stopped by the user.")); return
+
+            working_prefixes = list(base_prefix_values)
+            working_suffixes = list(base_suffix_values)
+
+            if use_ai_prefixes:
+                ai_prefixes = suggest_prefixes(keyword_from_gui, max_items=5)
+                working_prefixes, added_prefixes = merge_ai_items(working_prefixes, ai_prefixes)
+                if added_prefixes:
+                    results_queue.put(("info", f"LOG: AI helper added prefixes for '{keyword_from_gui}': {', '.join(added_prefixes)}"))
+
+            if use_ai_suffixes:
+                ai_suffixes = suggest_suffixes(keyword_from_gui, max_items=5)
+                working_suffixes, added_suffixes = merge_ai_items(working_suffixes, ai_suffixes)
+                if added_suffixes:
+                    results_queue.put(("info", f"LOG: AI helper added suffixes for '{keyword_from_gui}': {', '.join(added_suffixes)}"))
+
+            keyword_variants = [keyword_from_gui]
+            if use_ai_keywords:
+                ai_keyword_variants = suggest_keyword_synonyms(keyword_from_gui, max_items=5)
+                filtered_variants = [kw for kw in ai_keyword_variants if kw.strip() and kw.lower() != keyword_from_gui.lower()]
+                if filtered_variants:
+                    results_queue.put(("info", f"LOG: AI helper generated keyword variations for '{keyword_from_gui}': {', '.join(filtered_variants)}"))
+                keyword_variants.extend(filtered_variants)
+
+            for keyword_variant in keyword_variants:
+                variant_clean = keyword_variant.strip()
+                if not variant_clean:
+                    continue
+                variant_lower = variant_clean.lower()
+                if variant_lower in processed_keyword_variants:
+                    continue
+                processed_keyword_variants.add(variant_lower)
+
+                variant_prefixes = list(working_prefixes)
+                variant_suffixes = list(working_suffixes)
+
+                if use_ai_prefixes and variant_lower != keyword_from_gui.lower():
+                    variant_prefixes, _ = merge_ai_items(variant_prefixes, suggest_prefixes(variant_clean, max_items=3))
+                if use_ai_suffixes and variant_lower != keyword_from_gui.lower():
+                    variant_suffixes, _ = merge_ai_items(variant_suffixes, suggest_suffixes(variant_clean, max_items=3))
+
+                if include_blank_prefix and "" not in variant_prefixes:
+                    variant_prefixes.insert(0, "")
+                if include_blank_suffix and "" not in variant_suffixes:
+                    variant_suffixes.insert(0, "")
+
+                for item_from_backend in check_domain(
+                    prefixes_str=variant_prefixes, base_keyword=variant_clean, suffixes_str=variant_suffixes, extensions_str=tlds_str,
+                    max_available_to_find=max_to_find_overall, registrar_choice=registrar_choice, config=config_data,
+                    stop_event=stop_event, joiner_char=joiner_char, joiner_before_kw=joiner_before_state,
+                    joiner_after_kw=joiner_after_state, joiner_both_kw=joiner_both_state,
+                    exclude_numbers=exclude_numbers, max_chars=max_chars,
+                    min_price=min_price, max_price=max_price, expired=expired, pending_delete=pending_delete):
+                    item_type = item_from_backend[0]
+                    if item_type == "keyword_group_summary":
+                        _, _, stats_dict = item_from_backend
+                        aggregated_total_checked += stats_dict["total_checked"]
+                        aggregated_total_available += stats_dict["available_found"]
+                    elif item_type == "system_limit":
+                        results_queue.put(item_from_backend)
+                    elif item_type == "stopped":
+                        results_queue.put(item_from_backend)
+                        return
+                    else:
+                        results_queue.put(("result", item_from_backend))
+                    if stop_event.is_set():
+                        results_queue.put(("stopped", None, "Domain checking was stopped by the user."))
+                        return
+
         if not stop_event.is_set():
             results_queue.put(("final_summary", {"max_records_setting": max_to_find_overall,
                                                  "total_checked_overall": aggregated_total_checked,
                                                  "total_available_overall": aggregated_total_available}))
             results_queue.put(("info", "LOG: --- All checks complete ---"))
-    except Exception as e: results_queue.put(("info", f"LOG: Error in checking thread: {str(e)}"))
-    finally: results_queue.put(None)
+    except Exception as e:
+        results_queue.put(("info", f"LOG: Error in checking thread: {str(e)}"))
+    finally:
+        results_queue.put(None)
 def process_results_queue(results_queue):
     try:
         show_only_available = filter_available_switch_var.get() == 1
@@ -529,6 +631,10 @@ def start_domain_checks_command():
     joiner_both_kw_state = app.joiner_both_var.get()
     registrar_choice = combobox_registrar.get()
 
+    use_ai_prefixes = bool(app.ai_prefix_var.get())
+    use_ai_keywords = bool(app.ai_keyword_var.get())
+    use_ai_suffixes = bool(app.ai_suffix_var.get())
+
     exclude_numbers = app.exclude_numbers_var.get() == 1
     max_chars_str = entry_max_chars.get().strip()
     max_chars = int(max_chars_str) if max_chars_str.isdigit() else 0
@@ -549,7 +655,8 @@ def start_domain_checks_command():
         args=(prefixes_str, keywords_str, tlds_str, suffixes_str,
               joiner_char, joiner_before_kw_state, joiner_after_kw_state, joiner_both_kw_state,
               registrar_choice, results_q, app.stop_event, exclude_numbers, max_chars,
-              min_price, max_price, expired, pending_delete),
+              min_price, max_price, expired, pending_delete,
+              use_ai_prefixes, use_ai_keywords, use_ai_suffixes),
         daemon=True )
     thread.start()
     app.after(100, process_results_queue, results_q)
@@ -598,7 +705,8 @@ def main():
     
     # Set window title
     app.title("DotcomSeekr")
-    app.geometry("700x750")
+    app.geometry("1180x820")
+    app.minsize(1024, 720)
     app.configure(fg_color="#000000")
     
     # --- Initialize window attributes ---
@@ -650,7 +758,7 @@ def main():
     collapse_expand_button.pack(anchor="n", pady=10, expand=False)
     right_frame = customtkinter.CTkFrame(app, fg_color="transparent")
     right_frame.pack(side="left", fill="both", expand=True, padx=(5, 10), pady=(10,10))
-    right_frame.grid_rowconfigure(0, weight=1)
+    right_frame.grid_rowconfigure(0, weight=1, minsize=520)
     right_frame.grid_rowconfigure(1, weight=0)
     right_frame.grid_rowconfigure(2, weight=0)
     right_frame.grid_columnconfigure(0, weight=1)
@@ -658,43 +766,56 @@ def main():
     bottom_right_frame.grid(row=2, column=0, sticky="ew", pady=(5,0))
     buttons_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
     buttons_frame.grid(row=1, column=0, sticky="ew", pady=(5,0))
-    logo_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
-    logo_frame.grid(row=2, column=0, sticky="s", pady=(5,0))
+
+    logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
+    logo_frame.grid(row=0, column=1, sticky="e", pady=(0, 5), padx=(0, 5))
     logo_label = customtkinter.CTkLabel(master=logo_frame, text="")
-    # Construct path to logo relative to the script's location for robustness
+
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    LOGO_FILE_PATH = os.path.abspath(os.path.join(script_dir, "Picture1.ico"))
+    logo_candidates = ["dotcomseekr logo.ico", "Picture1.ico"]
+    logo_path = None
+    for candidate in logo_candidates:
+        candidate_path = os.path.abspath(os.path.join(script_dir, candidate))
+        if os.path.exists(candidate_path):
+            logo_path = candidate_path
+            break
+    if logo_path is None:
+        logo_path = os.path.abspath(os.path.join(script_dir, logo_candidates[0]))
+
     try:
-        logger.debug("Attempting to load logo from: %s", LOGO_FILE_PATH)
-        logo_image_pil = Image.open(LOGO_FILE_PATH)
-    
-        # Resize the logo to 150px width, maintaining aspect ratio
+        logger.debug("Attempting to load logo from: %s", logo_path)
+        logo_image_pil = Image.open(logo_path)
         original_width, original_height = logo_image_pil.size
-        aspect_ratio = original_height / original_width
-        new_width = 150
+        aspect_ratio = original_height / max(original_width, 1)
+        new_width = 160
         new_height = int(new_width * aspect_ratio)
-    
         resampling_filter = Image.LANCZOS if hasattr(Image, 'LANCZOS') else Image.Resampling.LANCZOS
         resized_logo_pil = logo_image_pil.resize((new_width, new_height), resampling_filter)
         logo_ctk_image = customtkinter.CTkImage(light_image=resized_logo_pil, dark_image=resized_logo_pil, size=(new_width, new_height))
         logo_label.configure(image=logo_ctk_image)
-        logo_label.image = logo_ctk_image  # keep reference to prevent garbage collection
+        logo_label.image = logo_ctk_image
     except FileNotFoundError:
-        logo_label.configure(text=f"[Logo: {os.path.basename(LOGO_FILE_PATH)} not found at {LOGO_FILE_PATH}]", text_color="gray50", font=("Arial", 8), wraplength=TARGET_PANEL_WIDTH - 10)
+        missing_options = ", ".join(logo_candidates)
+        logo_label.configure(
+            text=f"[Logos not found: {missing_options} in {script_dir}]",
+            text_color="gray50",
+            font=("Arial", 9),
+            wraplength=TARGET_PANEL_WIDTH - 10,
+        )
     except Exception as e:
         logo_label.configure(
-            text=f"[Error loading logo: {os.path.basename(LOGO_FILE_PATH)} - {e}]",
+            text=f"[Error loading logo: {os.path.basename(logo_path)} - {e}]",
             text_color="red",
-            font=("Arial", 8),
+            font=("Arial", 9),
             wraplength=TARGET_PANEL_WIDTH - 10,
         )
         logger.error("Logo loading error: %s", e)
     logo_label.pack(pady=5, padx=10)
     top_right_frame = customtkinter.CTkFrame(right_frame, fg_color="transparent")
     top_right_frame.grid(row=0, column=0, sticky="nsew", pady=(0,5))
-    
+
     bottom_right_frame.grid_columnconfigure(0, weight=1)
-    bottom_right_frame.grid_columnconfigure(1, weight=1)
+    bottom_right_frame.grid_columnconfigure(1, weight=0)
     
     # --- Bottom Left Buttons ---
     settings_button = customtkinter.CTkButton(buttons_frame, text="Settings", command=open_settings_window, fg_color="#ff4f00", text_color="#FFFFFF", font=customtkinter.CTkFont(size=12, weight="bold"), hover_color="#CC3F00", border_width=1, border_color="gray70")
@@ -703,10 +824,6 @@ def main():
     help_faq_button.pack(side="left", pady=(10,5), padx=5)
     print_button_bottom = customtkinter.CTkButton(buttons_frame, text="Download", fg_color="#ff0000", text_color="#FFFFFF", hover_color="#CC0000", font=("Arial", 12, "bold"), command=lambda: open_print_window())
     print_button_bottom.pack(side="left", pady=(10,5), padx=5)
-    
-    # --- Bottom Right Logo ---
-    logo_frame = customtkinter.CTkFrame(bottom_right_frame, fg_color="transparent")
-    logo_frame.grid(row=0, column=1, sticky="e")
     
     results_data = []
     
@@ -757,16 +874,22 @@ def main():
     label_prefixes.pack(side="left", padx=(0,5))
     entry_prefixes = customtkinter.CTkEntry( master=prefix_frame, placeholder_text="e.g., my, the (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_prefixes.pack(side="left", expand=True, fill="x")
-    ai_prefix_switch = customtkinter.CTkSwitch(
+    ai_prefix_checkbox = customtkinter.CTkCheckBox(
         master=prefix_frame,
-        text="AI Boost",
+        text="",
         variable=app.ai_prefix_var,
         onvalue=1,
         offvalue=0,
         fg_color="#ff4f00",
+        hover_color="#cc3f00",
+        border_color="#ff4f00",
+        checkbox_width=20,
+        checkbox_height=20,
+        text_color="#FFFFFF",
     )
-    ai_prefix_switch.pack(side="left", padx=(10, 0))
-    Tooltip(ai_prefix_switch, "Allow the AI helper to suggest extra prefixes that fit each keyword before searching.", app)
+    ai_prefix_checkbox.pack(side="left", padx=(10, 0))
+    configure_ai_helper_checkbox(ai_prefix_checkbox, app.ai_prefix_var)
+    Tooltip(ai_prefix_checkbox, "Allow the AI helper to suggest extra prefixes that fit each keyword before searching.", app)
     Tooltip(entry_prefixes, "Enter comma-separated prefixes, e.g., 'my,the'. Applied before the keyword. Use '*' for wildcard.", app) # Tooltip updated
     keyword_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     keyword_frame.pack(pady=2, padx=10, fill='x')
@@ -774,16 +897,22 @@ def main():
     label_keywords.pack(side="left", padx=(0,5))
     entry_keywords = customtkinter.CTkEntry( master=keyword_frame, placeholder_text="e.g., myawesomesite (one per line or comma-sep)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_keywords.pack(side="left", expand=True, fill="x")
-    ai_keyword_switch = customtkinter.CTkSwitch(
+    ai_keyword_checkbox = customtkinter.CTkCheckBox(
         master=keyword_frame,
-        text="AI Synonyms",
+        text="",
         variable=app.ai_keyword_var,
         onvalue=1,
         offvalue=0,
         fg_color="#ff4f00",
+        hover_color="#cc3f00",
+        border_color="#ff4f00",
+        checkbox_width=20,
+        checkbox_height=20,
+        text_color="#FFFFFF",
     )
-    ai_keyword_switch.pack(side="left", padx=(10, 0))
-    Tooltip(ai_keyword_switch, "Allow AI to propose synonym swaps for each keyword before running the search.", app)
+    ai_keyword_checkbox.pack(side="left", padx=(10, 0))
+    configure_ai_helper_checkbox(ai_keyword_checkbox, app.ai_keyword_var)
+    Tooltip(ai_keyword_checkbox, "Allow AI to propose synonym swaps for each keyword before running the search.", app)
     Tooltip(entry_keywords, "Enter one or more base keywords, comma-separated or one per line. '*' not allowed here.", app) # Tooltip updated
     suffix_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     suffix_frame.pack(pady=2, padx=10, fill='x')
@@ -791,16 +920,22 @@ def main():
     label_suffixes.pack(side="left", padx=(0,5))
     entry_suffixes = customtkinter.CTkEntry( master=suffix_frame, placeholder_text="e.g., -app, -store (optional, comma-separated)", text_color="#FFFFFF", border_color="#ff4f00", fg_color="#2B2B2B", border_width=2)
     entry_suffixes.pack(side="left", expand=True, fill="x")
-    ai_suffix_switch = customtkinter.CTkSwitch(
+    ai_suffix_checkbox = customtkinter.CTkCheckBox(
         master=suffix_frame,
-        text="AI Boost",
+        text="",
         variable=app.ai_suffix_var,
         onvalue=1,
         offvalue=0,
         fg_color="#ff4f00",
+        hover_color="#cc3f00",
+        border_color="#ff4f00",
+        checkbox_width=20,
+        checkbox_height=20,
+        text_color="#FFFFFF",
     )
-    ai_suffix_switch.pack(side="left", padx=(10, 0))
-    Tooltip(ai_suffix_switch, "Allow the AI helper to suggest extra suffix ideas in context with the keyword.", app)
+    ai_suffix_checkbox.pack(side="left", padx=(10, 0))
+    configure_ai_helper_checkbox(ai_suffix_checkbox, app.ai_suffix_var)
+    Tooltip(ai_suffix_checkbox, "Allow the AI helper to suggest extra suffix ideas in context with the keyword.", app)
     Tooltip(entry_suffixes, "Enter comma-separated suffixes, e.g., 'pro,app'. Applied after the keyword. Use '*' for wildcard.", app) # Tooltip updated
     tld_frame = customtkinter.CTkFrame(seek_params_group_frame, fg_color="transparent")
     tld_frame.pack(pady=2, padx=10, fill='x')
