@@ -100,7 +100,7 @@ def create_clickable_label(parent, text, url):
 def log_message(message, tag=None):
     if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
         log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-        log_entry_frame.pack(fill="x", pady=1, padx=5)
+        log_entry_frame.pack(fill="x", pady=0, padx=5)
 
         log_color = "#FFFFFF" # Default color
         if tag == "error_domain": log_color = "#E74C3C"
@@ -385,28 +385,40 @@ def process_results_queue(results_queue):
     try:
         show_only_available = filter_available_switch_var.get() == 1
         item = results_queue.get_nowait()
-        item_type, data = item if item else (None, None)
-        if item is None or item_type == "stopped":
-            if item_type == "stopped":
-                _, _, message = data if data and len(data) == 3 else (None, None, "Operation stopped.")
-                log_message(message, "error_domain")
+
+        if item is None:
+            # End of queue processing
             button_start.configure(state="normal", text="Start Checking")
             button_stop.configure(state="disabled", text="Stop Checking")
             if app.stop_event: app.stop_event.clear(); app.stop_event = None
-            # Removed email notification part as feature was removed
             return
-        if item_type == "info":
-            log_message(data.replace("LOG: ", ""), "log_default")
+
+        item_type = item[0]
+
+        if item_type == "stopped":
+            message = item[2] if len(item) > 2 and item[2] else "Operation stopped."
+            log_message(message, "error_domain")
+            button_start.configure(state="normal", text="Start Checking")
+            button_stop.configure(state="disabled", text="Stop Checking")
+            if app.stop_event: app.stop_event.clear(); app.stop_event = None
+            return # Stop processing after this
+
+        elif item_type == "info":
+            log_message(item[1].replace("LOG: ", ""), "log_default")
+
         elif item_type == "result":
+            data = item[1]
             domain, available, status, search_url, buy_url = data
             results_data.append((domain, available, status, search_url, buy_url))
             if not (show_only_available and not available):
                 display_formatted_result(domain, available, status, search_url, buy_url)
+
         elif item_type == "system_limit":
-            original_keyword, limit_message = data[1], data[2]
+            original_keyword, limit_message = item[1], item[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
+
         elif item_type == "final_summary":
-            stats = data
+            stats = item[1]
             not_available_count = stats["total_checked_overall"] - stats["total_available_overall"]
             summary_message = (f"RECONCILIATION (End of Run):\n"
                 f"- Max Records Setting (per keyword group): {stats['max_records_setting'] if stats['max_records_setting'] > 0 else 'All'}\n"
@@ -414,9 +426,15 @@ def process_results_queue(results_queue):
                 f"- Total Available Found (all keywords & variations): {stats['total_available_overall']}\n"
                 f"- Total Not Available/Error: {not_available_count}")
             log_message(summary_message.replace("LOG: ",""), tag="available_domain")
+
+        # Reschedule the next check
         app.after(100, process_results_queue, results_queue)
-    except queue.Empty: app.after(100, process_results_queue, results_queue)
+
+    except queue.Empty:
+        # If the queue is empty, reschedule the check
+        app.after(100, process_results_queue, results_queue)
     except Exception as e:
+        # Log any other unexpected errors and reschedule
         log_message(f"Error processing GUI update: {str(e)}", "error_domain")
         app.after(100, process_results_queue, results_queue)
 def start_domain_checks_command():

@@ -209,6 +209,12 @@ def _check_availability(
     min_price,
     max_price,
     config,
+    can_use_live_check,
+    nc_api_user,
+    nc_api_key,
+    nc_client_ip,
+    nc_use_sandbox,
+    nc_affiliate_id,
 ):
     """Check availability using live or mock lookups and build URLs."""
     if can_use_live_check:
@@ -255,15 +261,30 @@ def check_domain(
     expired=False,
     pending_delete=False,
 ):
+    logger.debug("--- check_domain called with config: %s", config)
+    user_prefs = config.get("user_preferences", {}) if config else {}
+    nc_api_user = user_prefs.get("namecheap_api_username", "")
+    nc_api_key = user_prefs.get("namecheap_api_key", "")
+    nc_client_ip = user_prefs.get("namecheap_client_ip", "")
+    nc_use_sandbox = user_prefs.get("namecheap_use_sandbox", True)
+    nc_affiliate_id = user_prefs.get("namecheap_affiliate_id", "")
+    is_demo_mode = user_prefs.get('demo_account', False)
+
+    effective_registrar = registrar_choice
+    if is_demo_mode:
+        effective_registrar = "Default Mock"
+
+    can_use_live_check = all([nc_api_user, nc_api_key, nc_client_ip]) and effective_registrar == "Namecheap API"
+
     logger.debug("check_domain: registrar_choice = '%s'", registrar_choice)
+    logger.debug("check_domain: effective_registrar = '%s'", effective_registrar)
     logger.debug("check_domain: nc_api_user = '%s'", nc_api_user)
-    logger.debug(
-        "check_domain: nc_api_key = '%s'",
-        (nc_api_key[:5] + '...' if nc_api_key else ''),
-    )
+    logger.debug("check_domain: nc_api_key = '%s'", (nc_api_key[:5] + '...' if nc_api_key else ''))
     logger.debug("check_domain: nc_client_ip = '%s'", nc_client_ip)
     logger.debug("check_domain: nc_use_sandbox = %s", nc_use_sandbox)
     logger.debug("check_domain: nc_affiliate_id = '%s'", nc_affiliate_id)
+    logger.debug("check_domain: is_demo_mode = %s", is_demo_mode)
+    logger.debug("check_domain: can_use_live_check = %s", can_use_live_check)
     if not base_keyword.strip():
         return
 
@@ -275,9 +296,8 @@ def check_domain(
 
     available_found_count = 0
     variations_checked_count = 0
-    is_demo_mode = config.get('user_preferences', {}).get('demo_account', False)
+
     if is_demo_mode:
-        registrar_choice = "Default Mock"
         logger.debug("Demo mode is active. Forcing use of mock domain checker.")
 
     before_joiner = after_joiner = ""
@@ -332,12 +352,18 @@ def check_domain(
                     variations_checked_count += 1
                     result = _check_availability(
                         domain_to_check,
-                        registrar_choice,
+                        effective_registrar,
                         expired,
                         pending_delete,
                         min_price,
                         max_price,
                         config,
+                        can_use_live_check,
+                        nc_api_user,
+                        nc_api_key,
+                        nc_client_ip,
+                        nc_use_sandbox,
+                        nc_affiliate_id,
                     )
                     if result is None:
                         continue
