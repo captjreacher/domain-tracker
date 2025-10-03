@@ -16,6 +16,7 @@ except ImportError as e:
     PrintWindow = None
     logger.error("Error importing window class: %s", e)
 
+from utils import can_use_live_check
 import customtkinter
 from backend_logic import check_domain
 from config_utils import load_config
@@ -84,20 +85,52 @@ def create_clickable_label(parent, text, url):
     label.pack(side="left", padx=(5, 10))
     label.bind("<Button-1>", lambda e: webbrowser.open_new_tab(url))
     return label
+
 def log_message(message, tag=None):
-    if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
-        log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-        log_entry_frame.pack(fill="x", pady=1, padx=5)
+    """Robust logger -> right-hand scrollable panel + console fallback."""
+    try:
+        global output_scrollable_frame
+        if ('output_scrollable_frame' in globals()
+                and output_scrollable_frame
+                and hasattr(output_scrollable_frame, 'winfo_exists')
+                and output_scrollable_frame.winfo_exists()):
+            # ensure geometry is known
+            output_scrollable_frame.update_idletasks()
+            width = max(output_scrollable_frame.winfo_width() - 24, 320)
 
-        log_color = "#FFFFFF" # Default color
-        if tag == "error_domain": log_color = "#E74C3C"
-        elif tag == "available_domain": log_color = "#2ECC71"
-        elif tag == "warning_message": log_color = "#FFA500"
+            log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+            log_entry_frame.pack(fill="x", pady=1, padx=5)
 
-        log_label = customtkinter.CTkLabel(log_entry_frame, text=f"LOG: {message}", text_color=log_color, wraplength=output_scrollable_frame.winfo_width() - 20)
-        log_label.pack(side="left", anchor="w")
-    else:
-        print(f"Log (output frame not ready): {message}")
+            color = "#FFFFFF"
+            if tag == "error_domain":
+                color = "#E74C3C"
+            elif tag == "available_domain":
+                color = "#2ECC71"
+            elif tag == "warning_message":
+                color = "#FFA500"
+
+            lbl = customtkinter.CTkLabel(
+                log_entry_frame,
+                text=f"LOG: {message}",
+                text_color=color,
+                wraplength=width,
+                anchor="w",
+                justify="left",
+            )
+            lbl.pack(side="top", anchor="w", fill="x")
+
+            # safe autoscroll (guard private attr)
+            try:
+                if hasattr(output_scrollable_frame, "_parent_canvas"):
+                    output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+            except Exception:
+                pass
+        else:
+            print(f"LOG: {message}")
+    except Exception as e:
+        # last-resort console log
+        print(f"LOG (render-fallback): {message}  [render error: {e}]")
+
 def toggle_left_panel_visibility():
     global is_left_panel_collapsed, left_frame, collapse_expand_button
     is_left_panel_collapsed = not is_left_panel_collapsed
@@ -224,29 +257,62 @@ def open_print_window():
     print_window = PrintWindow(app, data_to_print=results_data)
     print_window.grab_set()
 def display_formatted_result(domain_name, is_available, status_msg, search_url=None, buy_url=None):
-    # This function will now create a frame for each result line
-    result_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-    result_frame.pack(fill="x", pady=0, padx=5, ipady=0)
-    output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+    """Render one result row in the output panel."""
+    global output_scrollable_frame
+    # make sure width is available
+    try:
+        output_scrollable_frame.update_idletasks()
+    except Exception:
+        pass
+    wrap = max(getattr(output_scrollable_frame, "winfo_width", lambda: 480)() - 160, 320)
 
-    domain_label = customtkinter.CTkLabel(result_frame, text=domain_name, text_color="#3498DB", cursor="hand2", font=customtkinter.CTkFont(underline=True), wraplength=0)
-    domain_label.pack(side="left", padx=(0, 10))
+    row = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
+    row.pack(fill="x", pady=1, padx=5)
+
+    # Domain (clickable if we have a search_url)
+    dom_label = customtkinter.CTkLabel(
+        row,
+        text=domain_name,
+        text_color="#3498DB",
+        cursor="hand2" if (is_available and search_url) else "arrow",
+        font=customtkinter.CTkFont(underline=True),
+        wraplength=wrap,
+        anchor="w",
+        justify="left",
+    )
+    dom_label.pack(side="left", padx=(0, 10), fill="x", expand=True)
     if is_available and search_url:
-        domain_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
-        Tooltip(domain_label, f"Click to view '{domain_name}'", app)
+        dom_label.bind("<Button-1>", lambda e, url=search_url: webbrowser.open_new_tab(url))
+        Tooltip(dom_label, f"Click to view '{domain_name}'", app)
 
+    # Status
     status_color = "#2ECC71" if is_available else "#E74C3C"
-    status_label = customtkinter.CTkLabel(result_frame, text=status_msg, text_color=status_color, wraplength=0)
+    status_label = customtkinter.CTkLabel(
+        row,
+        text=status_msg,
+        text_color=status_color,
+        wraplength=wrap,
+        anchor="w",
+        justify="left",
+    )
     status_label.pack(side="left", padx=(0, 10))
 
+    # Buy button
     if is_available and buy_url:
-        buy_button = customtkinter.CTkButton(result_frame, text="Buy Now", width=80, height=24,
-                                             command=lambda url=buy_url: webbrowser.open_new_tab(url),
-                                             fg_color="#2ECC71", hover_color="#27AE60")
+        buy_button = customtkinter.CTkButton(
+            row, text="Buy Now", width=90, height=26,
+            command=lambda url=buy_url: webbrowser.open_new_tab(url),
+            fg_color="#2ECC71", hover_color="#27AE60"
+        )
         buy_button.pack(side="right", padx=(10, 0))
 
-    spacer = customtkinter.CTkFrame(result_frame, fg_color="transparent")
-    spacer.pack(side="left", expand=True, fill="x")
+    # safe autoscroll
+    try:
+        if hasattr(output_scrollable_frame, "_parent_canvas"):
+            output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+    except Exception:
+        pass
+
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
