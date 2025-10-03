@@ -209,6 +209,12 @@ def _check_availability(
     min_price,
     max_price,
     config,
+    can_use_live_check,
+    nc_api_user,
+    nc_api_key,
+    nc_client_ip,
+    nc_use_sandbox,
+    nc_affiliate_id,
 ):
     """Check availability using live or mock lookups and build URLs."""
     if can_use_live_check:
@@ -255,6 +261,14 @@ def check_domain(
     expired=False,
     pending_delete=False,
 ):
+    # Extract Namecheap API credentials from config
+    nc_api_user = config.get("namecheap_api_user", "") if config else ""
+    nc_api_key = config.get("namecheap_api_key", "") if config else ""
+    nc_client_ip = config.get("namecheap_client_ip", "") if config else ""
+    nc_use_sandbox = config.get("namecheap_use_sandbox", True) if config else True
+    nc_affiliate_id = config.get("namecheap_affiliate_id", "") if config else ""
+    can_use_live_check = all([nc_api_user, nc_api_key, nc_client_ip]) and registrar_choice == "Namecheap API"
+
     logger.debug("check_domain: registrar_choice = '%s'", registrar_choice)
     logger.debug("check_domain: nc_api_user = '%s'", nc_api_user)
     logger.debug(
@@ -338,6 +352,12 @@ def check_domain(
                         min_price,
                         max_price,
                         config,
+                        can_use_live_check,
+                        nc_api_user,
+                        nc_api_key,
+                        nc_client_ip,
+                        nc_use_sandbox,
+                        nc_affiliate_id,
                     )
                     if result is None:
                         continue
