@@ -129,12 +129,14 @@ class TestBackendLogic(unittest.TestCase):
         base = "affiliate"
         affiliate_id = "test-affiliate"
         mock_config = {
-            'namecheap_api_user': 'dummy',
-            'namecheap_api_key': 'dummy',
-            'namecheap_client_ip': 'dummy',
-            'namecheap_use_sandbox': True,
-            'namecheap_affiliate_id': affiliate_id,
-            'user_preferences': {'demo_account': False},
+            'user_preferences': {
+                'demo_account': False,
+                'namecheap_api_username': 'dummy',
+                'namecheap_api_key': 'dummy',
+                'namecheap_client_ip': 'dummy',
+                'namecheap_use_sandbox': True,
+                'namecheap_affiliate_id': affiliate_id
+            },
             'registrars': [{
                 'name': 'Namecheap API',
                 'search_url_template': "https://www.namecheap.com/domains/registration/results.aspx?domain={domain}&affid={affiliate_id}",

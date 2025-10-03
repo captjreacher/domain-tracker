@@ -148,8 +148,14 @@ class SettingsWindow(customtkinter.CTkToplevel):
             self.unsaved_changes = True; return
 
     def save_settings(self):
-        self.config_data['user_preferences']['namecheap_api_username'] = self.nc_api_user_entry.get()
-        self.config_data['user_preferences']['namecheap_api_key'] = self.nc_api_key_entry.get()
+        # If user provides API credentials, automatically disable demo mode
+        api_user = self.nc_api_user_entry.get()
+        api_key = self.nc_api_key_entry.get()
+        if api_user and api_key:
+            self.demo_account_var.set(0) # Uncheck the demo account box
+
+        self.config_data['user_preferences']['namecheap_api_username'] = api_user
+        self.config_data['user_preferences']['namecheap_api_key'] = api_key
         self.config_data['user_preferences']['namecheap_client_ip'] = self.nc_client_ip_entry.get()
         self.config_data['user_preferences']['namecheap_use_sandbox'] = bool(self.nc_use_sandbox_var.get())
         self.config_data['user_preferences']['demo_account'] = bool(self.demo_account_var.get())

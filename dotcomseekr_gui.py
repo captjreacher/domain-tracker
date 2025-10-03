@@ -100,7 +100,7 @@ def create_clickable_label(parent, text, url):
 def log_message(message, tag=None):
     if 'output_scrollable_frame' in globals() and output_scrollable_frame and hasattr(output_scrollable_frame, 'winfo_exists') and output_scrollable_frame.winfo_exists():
         log_entry_frame = customtkinter.CTkFrame(output_scrollable_frame, fg_color="transparent")
-        log_entry_frame.pack(fill="x", pady=1, padx=5)
+        log_entry_frame.pack(fill="x", pady=0, padx=5)
 
         log_color = "#FFFFFF" # Default color
         if tag == "error_domain": log_color = "#E74C3C"
