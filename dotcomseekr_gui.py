@@ -429,6 +429,134 @@ def display_formatted_result(domain_name, is_available, status_msg, search_url=N
 
     if hasattr(output_scrollable_frame, '_parent_canvas'):
         output_scrollable_frame._parent_canvas.yview_moveto(1.0)
+
+
+def show_ai_keyword_selection_dialog(base_keyword, variants, selection_event, selection_holder):
+    """Show a modal dialog so the user can choose which AI keyword variants to use."""
+
+    if not hasattr(app, "ai_keyword_dialog"):
+        app.ai_keyword_dialog = None
+
+    if app.ai_keyword_dialog is not None and app.ai_keyword_dialog.winfo_exists():
+        app.ai_keyword_dialog.focus()
+        return
+
+    dialog = customtkinter.CTkToplevel(app)
+    dialog.title("AI Keyword Suggestions")
+    dialog.geometry("420x420")
+    dialog.transient(app)
+    dialog.grab_set()
+    dialog.focus_set()
+    app.ai_keyword_dialog = dialog
+
+    title_label = customtkinter.CTkLabel(
+        dialog,
+        text=f"AI helper suggestions for '{base_keyword}':",
+        font=customtkinter.CTkFont(size=15, weight="bold"),
+        text_color="#FFFFFF",
+        anchor="w",
+        justify="left",
+        wraplength=380,
+    )
+    title_label.pack(fill="x", padx=20, pady=(20, 10))
+
+    help_label = customtkinter.CTkLabel(
+        dialog,
+        text="Select the variations you want DotcomSeekr to test. Uncheck any you don't want to include.",
+        font=customtkinter.CTkFont(size=12),
+        text_color="#C6D4E0",
+        justify="left",
+        wraplength=380,
+    )
+    help_label.pack(fill="x", padx=20, pady=(0, 10))
+
+    scroll_height = min(220, 50 * max(len(variants), 1))
+    options_frame = customtkinter.CTkScrollableFrame(
+        dialog,
+        fg_color="#151515",
+        width=360,
+        height=scroll_height,
+    )
+    options_frame.pack(fill="both", expand=True, padx=20, pady=(0, 10))
+
+    checkbox_vars = []
+    for suggestion in variants:
+        var = customtkinter.IntVar(value=1, master=dialog)
+        checkbox = customtkinter.CTkCheckBox(
+            options_frame,
+            text=suggestion,
+            variable=var,
+            onvalue=1,
+            offvalue=0,
+            fg_color="#ff4f00",
+            hover_color="#cc3f00",
+            border_color="#ff4f00",
+            text_color="#FFFFFF",
+            anchor="w",
+        )
+        checkbox.pack(fill="x", anchor="w", padx=10, pady=4)
+        checkbox_vars.append((suggestion, var))
+
+    button_frame = customtkinter.CTkFrame(dialog, fg_color="transparent")
+    button_frame.pack(fill="x", padx=20, pady=(10, 20))
+
+    def _finalize_selection(selected_variants):
+        selection_holder["selected"] = selected_variants
+        if dialog.winfo_exists():
+            dialog.grab_release()
+            dialog.destroy()
+        app.ai_keyword_dialog = None
+        selection_event.set()
+
+    def use_selected():
+        chosen = [name for name, var in checkbox_vars if var.get() == 1]
+        _finalize_selection(chosen)
+
+    def select_all():
+        for _, var in checkbox_vars:
+            var.set(1)
+
+    def skip_all():
+        _finalize_selection([])
+
+    use_button = customtkinter.CTkButton(
+        button_frame,
+        text="Use selected",
+        command=use_selected,
+        fg_color="#00C48C",
+        hover_color="#00A97A",
+        text_color="#FFFFFF",
+        width=120,
+    )
+    use_button.pack(side="left", padx=(0, 10))
+
+    select_all_button = customtkinter.CTkButton(
+        button_frame,
+        text="Select all",
+        command=select_all,
+        fg_color="#1F6AA5",
+        hover_color="#1A5A8A",
+        text_color="#FFFFFF",
+        width=110,
+    )
+    select_all_button.pack(side="left", padx=(0, 10))
+
+    skip_button = customtkinter.CTkButton(
+        button_frame,
+        text="Skip AI synonyms",
+        command=skip_all,
+        fg_color="#444444",
+        hover_color="#2E2E2E",
+        text_color="#FFFFFF",
+        width=140,
+    )
+    skip_button.pack(side="left")
+
+    def on_close():
+        # If the user closes the dialog manually, keep the current selections.
+        use_selected()
+
+    dialog.protocol("WM_DELETE_WINDOW", on_close)
 def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_str,
                                joiner_char, joiner_before_state, joiner_after_state, joiner_both_state,
                                registrar_choice, results_queue, stop_event, exclude_numbers, max_chars,
@@ -456,6 +584,34 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
             values.append(cleaned)
             added.append(cleaned)
         return values, added
+
+    def request_keyword_variant_choices(base_keyword, variants):
+        if not variants:
+            return []
+
+        selection_event = threading.Event()
+        selection_holder = {"selected": None}
+        # Notify the GUI thread so the user can choose which variants to include.
+        results_queue.put((
+            "ai_keyword_selection",
+            base_keyword,
+            list(variants),
+            selection_event,
+            selection_holder,
+        ))
+
+        while True:
+            if selection_event.wait(timeout=0.1):
+                break
+            if stop_event.is_set():
+                selection_holder["selected"] = []
+                selection_event.set()
+                break
+
+        selected = selection_holder.get("selected")
+        if isinstance(selected, list):
+            return selected
+        return []
 
     try:
         max_results_str = entry_max_results.get().strip()
@@ -505,8 +661,13 @@ def domain_check_thread_target(prefixes_str, keywords_str, tlds_str, suffixes_st
                 ai_keyword_variants = suggest_keyword_synonyms(keyword_from_gui, max_items=5)
                 filtered_variants = [kw for kw in ai_keyword_variants if kw.strip() and kw.lower() != keyword_from_gui.lower()]
                 if filtered_variants:
-                    results_queue.put(("info", f"LOG: AI helper generated keyword variations for '{keyword_from_gui}': {', '.join(filtered_variants)}"))
-                keyword_variants.extend(filtered_variants)
+                    results_queue.put(("info", f"LOG: AI helper suggested keyword variations for '{keyword_from_gui}'. Waiting for your selection..."))
+                    selected_variants = request_keyword_variant_choices(keyword_from_gui, filtered_variants)
+                    if selected_variants:
+                        results_queue.put(("info", f"LOG: AI helper keyword selections for '{keyword_from_gui}': {', '.join(selected_variants)}"))
+                        keyword_variants.extend(selected_variants)
+                    else:
+                        results_queue.put(("info", f"LOG: AI helper keyword suggestions skipped for '{keyword_from_gui}'."))
 
             for keyword_variant in keyword_variants:
                 variant_clean = keyword_variant.strip()
@@ -597,6 +758,11 @@ def process_results_queue(results_queue):
         elif item_type == "system_limit":
             original_keyword, limit_message = item[1], item[2]
             log_message(f"For '{original_keyword}': {limit_message}", "error_domain")
+
+        elif item_type == "ai_keyword_selection":
+            base_kw, variants, selection_event, selection_holder = item[1], item[2], item[3], item[4]
+            if not selection_event.is_set():
+                show_ai_keyword_selection_dialog(base_kw, variants, selection_event, selection_holder)
 
         elif item_type == "final_summary":
             stats = item[1]
@@ -713,6 +879,7 @@ def main():
     app.settings_window = None
     app.help_window = None
     app.stop_event = None
+    app.ai_keyword_dialog = None
     app.joiner_var = customtkinter.StringVar(master=app, value="n/a")
     app.joiner_before_var = customtkinter.IntVar(master=app, value=0)
     app.joiner_after_var = customtkinter.IntVar(master=app, value=0)
