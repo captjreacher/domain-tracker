@@ -103,6 +103,7 @@ env.bak/
 venv.bak/
 .*-env/
 .*_env/
+node_modules/
 
 # Spyder project settings
 .spyderproject
@@ -164,6 +165,9 @@ nbbuild/
 nbdist/
 .nb-gradle/
 .nb-shadow-build-log.txt
+
+# Node.js
+node_modules/
 
 # Archives
 *.zip
