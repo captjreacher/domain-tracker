@@ -58,6 +58,27 @@ To quickly launch the app for development, use the provided scripts which option
   start_dev.bat
   ```
 
+## Continuous Integration
+
+Automated checks run through the `CI` GitHub Actions workflow located in
+`.github/workflows/ci.yml`. The workflow is triggered on pushes and pull
+requests targeting the `main` branch, and it can also be invoked manually via
+the **Run workflow** button in the Actions tab.
+
+The pipeline defines two independent jobs:
+
+- **Backend** – operates in `services/node-backend/`, installs Node.js LTS,
+  restores cached dependencies keyed on `package-lock.json` or
+  `pnpm-lock.yaml`, and executes any available linting (`npm run lint` or
+  `pnpm run lint`) and test (`npm test` or `pnpm test`) scripts.
+- **Frontend** – mirrors the setup for the `web/` directory, running linting,
+  tests, and build commands (`npm run build` / `pnpm run build`) when the
+  corresponding scripts are defined.
+
+Jobs are automatically skipped if the target directory lacks an npm or pnpm
+lockfile, allowing the workflow to adapt to repositories without Node-based
+services yet.
+
 ## Running the Application
 
 1.  Navigate to the project directory in your terminal:
@@ -157,6 +178,103 @@ The project includes an optional Supabase-backed user-management helper in
 key in `config.json` under `user_preferences` to enable role-based sign-up,
 profile storage, and user preference handling with up to five permission
 levels.
+
+## Operations Guide
+
+### Environment variables
+
+The application and helper scripts use the following environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `NAMECHEAP_API_KEY`, `NAMECHEAP_API_USERNAME`, `NAMECHEAP_CLIENT_IP`, `NAMECHEAP_USE_SANDBOX`, `NAMECHEAP_AFFILIATE_ID` | Overrides Namecheap credentials when loading `config.json`. |
+| `OPENAI_API_KEY` | Enables AI powered keyword suggestions in `ai_suggestions.py`. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Provide credentials for the remote configuration store and migration script. |
+
+If you use a process manager (systemd, PM2, etc.), export the variables inside the
+service definition so the desktop app or automation scripts pick up the values on
+restart.
+
+### Remote store setup (Supabase)
+
+The `scripts/remote_store_migration.py` helper treats Supabase as the remote
+configuration store. Set up the following tables using the SQL editor or Table
+Editor in Supabase (adjust column types if you prefer stricter constraints):
+
+```sql
+create table if not exists public.registrar_configs (
+  name text primary key,
+  config jsonb not null
+);
+
+create table if not exists public.tld_presets (
+  preset text primary key
+);
+
+create table if not exists public.app_settings (
+  id int primary key,
+  num_domains_presets jsonb not null,
+  faqs jsonb not null,
+  license_key text,
+  user_role text,
+  user_preferences jsonb not null
+);
+```
+
+Grant the service role access to `insert`, `update`, and `select` operations on
+these tables and expose them through the REST API. The desktop application itself
+only requires the anon key stored under `user_preferences`; keep the service role
+key restricted to operational tooling and CI jobs.
+
+### Migration procedure
+
+The migration utility copies the local `config.json` contents into the remote
+tables. Run it whenever you add new registrar entries, presets, or defaults that
+should also live in Supabase.
+
+#### Running the migration script
+
+Install dependencies (`requests` is already included in `requirements.txt`) and
+execute:
+
+```bash
+python scripts/remote_store_migration.py \
+  --remote-url "https://<project-ref>.supabase.co" \
+  --service-role-key "$SUPABASE_SERVICE_ROLE_KEY"
+```
+
+You can omit the command line flags when `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` are exported in your environment. Custom table names
+are supported via `--registrar-table`, `--tld-table`, and `--settings-table`.
+
+#### Verifying remote entries
+
+After a migration, verify that Supabase contains the expected values by running:
+
+```bash
+python scripts/remote_store_migration.py --verify-only
+```
+
+The command prints a summary that flags unexpected rows so you can catch
+configuration drift.
+
+### Secret rotation and hot updates
+
+Secrets can be rotated without redeploying the desktop application:
+
+1. Update the value in your secrets manager or process manager environment. For
+   local development, edit `secrets.json`; in production, update the environment
+   variables exposed to the running process.
+2. Restart the long-running process (if any) so it picks up the new environment
+   values. No code changes or rebuilds are required because
+   `config_utils.apply_external_credentials` reads from the environment on load.
+3. If the secret also lives in Supabase (for example, you store API credentials in
+   `registrar_configs` for automation), rerun
+   `scripts/remote_store_migration.py` so the remote store reflects the rotated
+   value.
+
+For rotation scenarios that require a preview, run the migration script with
+`--verify-only` first to confirm the current state before applying updates.
 
 ## Administration
 
