@@ -168,3 +168,8 @@ nbdist/
 # Archives
 *.zip
 dotcomseekr_installer.zip
+
+# Node
+node_modules/
+dist/
+package-lock.json
