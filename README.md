@@ -58,6 +58,27 @@ To quickly launch the app for development, use the provided scripts which option
   start_dev.bat
   ```
 
+## Continuous Integration
+
+Automated checks run through the `CI` GitHub Actions workflow located in
+`.github/workflows/ci.yml`. The workflow is triggered on pushes and pull
+requests targeting the `main` branch, and it can also be invoked manually via
+the **Run workflow** button in the Actions tab.
+
+The pipeline defines two independent jobs:
+
+- **Backend** – operates in `services/node-backend/`, installs Node.js LTS,
+  restores cached dependencies keyed on `package-lock.json` or
+  `pnpm-lock.yaml`, and executes any available linting (`npm run lint` or
+  `pnpm run lint`) and test (`npm test` or `pnpm test`) scripts.
+- **Frontend** – mirrors the setup for the `web/` directory, running linting,
+  tests, and build commands (`npm run build` / `pnpm run build`) when the
+  corresponding scripts are defined.
+
+Jobs are automatically skipped if the target directory lacks an npm or pnpm
+lockfile, allowing the workflow to adapt to repositories without Node-based
+services yet.
+
 ## Running the Application
 
 1.  Navigate to the project directory in your terminal:
