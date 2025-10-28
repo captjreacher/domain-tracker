@@ -1,0 +1,23 @@
+{
+  "name": "domain-tracker-server",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.3.6",
+    "fastify": "^4.26.1",
+    "nodemailer": "^6.9.8",
+    "openai": "^4.28.4"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^6.4.12",
+    "@types/node": "^20.11.30",
+    "ts-node": "^10.9.2",
+    "tslib": "^2.6.2",
+    "typescript": "^5.4.2",
+    "tsx": "^4.7.0"
+  }
+}
