@@ -1,0 +1,134 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  DOCKER_IMAGE_NAME: domain-tracker-api
+  DOCKER_IMAGE_TAG: ${{ github.sha }}
+  DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY || format('ghcr.io/{0}', toLower(github.repository_owner)) }}
+  CONTAINER_REGISTRY_HOST: ${{ secrets.DOCKER_REGISTRY_HOST || 'ghcr.io' }}
+  FRONTEND_BUILD_DIR: frontend/dist
+  FRONTEND_ASSET_VERSION: ${{ github.sha }}
+  TERRAFORM_WORKING_DIR: infra/terraform
+  DEPLOYMENT_METADATA_PATH: deployment-metadata.json
+
+jobs:
+  build:
+    name: Build and Package Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.CONTAINER_REGISTRY_HOST }}
+          username: ${{ secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}
+
+      - name: Package Node API image
+        run: ./scripts/deploy/package_node_api.sh
+        env:
+          DOCKER_IMAGE_NAME: ${{ env.DOCKER_IMAGE_NAME }}
+          DOCKER_IMAGE_TAG: ${{ env.DOCKER_IMAGE_TAG }}
+          DOCKER_REGISTRY: ${{ env.DOCKER_REGISTRY }}
+          DEPLOYMENT_METADATA_PATH: ${{ env.DEPLOYMENT_METADATA_PATH }}
+
+      - name: Configure AWS credentials for asset upload
+        if: ${{ secrets.AWS_ACCESS_KEY_ID && secrets.AWS_SECRET_ACCESS_KEY }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Upload frontend assets
+        if: ${{ secrets.ASSET_BUCKET != '' }}
+        run: ./scripts/deploy/upload_frontend_assets.sh
+        env:
+          FRONTEND_BUILD_DIR: ${{ env.FRONTEND_BUILD_DIR }}
+          ASSET_BUCKET: ${{ secrets.ASSET_BUCKET }}
+          FRONTEND_ASSET_VERSION: ${{ env.FRONTEND_ASSET_VERSION }}
+
+      - name: Archive deployment metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-metadata
+          path: ${{ env.DEPLOYMENT_METADATA_PATH }}
+
+  deploy_staging:
+    name: Apply IaC to staging
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download deployment metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: deployment-metadata
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Apply infrastructure
+        run: ./scripts/deploy/apply_infrastructure.sh staging
+        env:
+          TERRAFORM_WORKING_DIR: ${{ env.TERRAFORM_WORKING_DIR }}
+          TF_VAR_container_image: ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_IMAGE_TAG }}
+          TF_VAR_frontend_asset_version: ${{ env.FRONTEND_ASSET_VERSION }}
+
+  deploy_production:
+    name: Promote to production
+    runs-on: ubuntu-latest
+    needs: deploy_staging
+    environment:
+      name: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download deployment metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: deployment-metadata
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Apply infrastructure
+        run: ./scripts/deploy/apply_infrastructure.sh production
+        env:
+          TERRAFORM_WORKING_DIR: ${{ env.TERRAFORM_WORKING_DIR }}
+          TF_VAR_container_image: ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_IMAGE_NAME }}:${{ env.DOCKER_IMAGE_TAG }}
+          TF_VAR_frontend_asset_version: ${{ env.FRONTEND_ASSET_VERSION }}
+
+      - name: Record deployed artifact version
+        run: ./scripts/deploy/record_artifact_version.sh
+        env:
+          DEPLOYMENT_ENV: production
+          DOCKER_IMAGE_NAME: ${{ env.DOCKER_IMAGE_NAME }}
+          DOCKER_IMAGE_TAG: ${{ env.DOCKER_IMAGE_TAG }}
+          DOCKER_REGISTRY: ${{ env.DOCKER_REGISTRY }}
+          FRONTEND_ASSET_VERSION: ${{ env.FRONTEND_ASSET_VERSION }}
+          CHANGELOG_PATH: docs/operations/deployment-changelog.md
+          PUSH_CHANGELOG: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}

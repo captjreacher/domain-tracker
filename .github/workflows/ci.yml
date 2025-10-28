@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('services/node-backend/package-lock.json', 'services/node-backend/pnpm-lock.yaml') != '' }}
+    defaults:
+      run:
+        working-directory: services/node-backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Restore Node cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            services/node-backend/node_modules
+            ~/.pnpm-store
+          key: backend-${{ runner.os }}-${{ hashFiles('services/node-backend/package-lock.json', 'services/node-backend/pnpm-lock.yaml') }}
+          restore-keys: |
+            backend-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run lint
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm run lint --if-present
+          else
+            npm run lint --if-present
+          fi
+
+      - name: Run tests
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm test --if-present
+          else
+            npm test --if-present
+          fi
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('web/package-lock.json', 'web/pnpm-lock.yaml') != '' }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Restore Node cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            web/node_modules
+            ~/.pnpm-store
+          key: frontend-${{ runner.os }}-${{ hashFiles('web/package-lock.json', 'web/pnpm-lock.yaml') }}
+          restore-keys: |
+            frontend-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run lint
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm run lint --if-present
+          else
+            npm run lint --if-present
+          fi
+
+      - name: Run tests
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm test --if-present
+          else
+            npm test --if-present
+          fi
+
+      - name: Build
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm run build --if-present
+          else
+            npm run build --if-present
+          fi
