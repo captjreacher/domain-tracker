@@ -120,6 +120,8 @@ export NAMECHEAP_USE_SANDBOX=true
 export NAMECHEAP_AFFILIATE_ID="affid"
 ```
 
+> **Windows PowerShell:** Use `$env:NAMECHEAP_API_KEY = "your_api_key"` (and similar assignments for the other variables) instead of `export`.
+
 #### `secrets.json`
 
 Alternatively, create a `secrets.json` file in the project root (ignored by git):
@@ -194,6 +196,8 @@ The application and helper scripts use the following environment variables:
 If you use a process manager (systemd, PM2, etc.), export the variables inside the
 service definition so the desktop app or automation scripts pick up the values on
 restart.
+
+> **Windows PowerShell tip:** Use `$env:VARIABLE_NAME = "value"` to set environment variables for the current session. The `export` syntax shown above is for macOS/Linux shells.
 
 ### Remote store setup (Supabase)
 
