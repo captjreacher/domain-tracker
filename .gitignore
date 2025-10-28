@@ -172,5 +172,5 @@ node_modules/
 *.zip
 dotcomseekr_installer.zip
 
-# Node.js
-node_modules/
+# Node project artifacts
+node/config/node_modules/
