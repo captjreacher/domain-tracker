@@ -168,3 +168,6 @@ nbdist/
 # Archives
 *.zip
 dotcomseekr_installer.zip
+
+# Node project artifacts
+node/config/node_modules/
