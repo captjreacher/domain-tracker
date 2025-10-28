@@ -169,7 +169,5 @@ nbdist/
 *.zip
 dotcomseekr_installer.zip
 
-# Node
+# Node.js
 node_modules/
-dist/
-package-lock.json
