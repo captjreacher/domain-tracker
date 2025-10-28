@@ -165,6 +165,9 @@ nbdist/
 .nb-gradle/
 .nb-shadow-build-log.txt
 
+# Node.js
+node_modules/
+
 # Archives
 *.zip
 dotcomseekr_installer.zip
