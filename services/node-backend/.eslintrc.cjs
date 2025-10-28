@@ -2,26 +2,15 @@ module.exports = {
   root: true,
   env: {
     node: true,
-    es2021: true,
+    es2022: true,
+    jest: true
   },
-  parser: '@typescript-eslint/parser',
+  extends: ['eslint:recommended', 'plugin:import/recommended', 'prettier'],
   parserOptions: {
-    project: './tsconfig.json',
-    tsconfigRootDir: __dirname,
+    ecmaVersion: 'latest',
+    sourceType: 'module'
   },
-  plugins: ['@typescript-eslint'],
-  extends: [
-    'eslint:recommended',
-    'plugin:@typescript-eslint/recommended',
-    'plugin:@typescript-eslint/recommended-requiring-type-checking',
-  ],
-  ignorePatterns: ['dist/', 'node_modules/'],
   rules: {
-    '@typescript-eslint/no-misused-promises': [
-      'error',
-      {
-        checksVoidReturn: false,
-      },
-    ],
-  },
+    'import/no-unresolved': 'off'
+  }
 };
