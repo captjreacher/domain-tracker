@@ -103,6 +103,7 @@ env.bak/
 venv.bak/
 .*-env/
 .*_env/
+node_modules/
 
 # Spyder project settings
 .spyderproject
