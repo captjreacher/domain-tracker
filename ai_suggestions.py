@@ -34,8 +34,12 @@ def _call_openai(prompt: str, max_items: int) -> list[str]:
     Returns an empty list if the OpenAI package or API key is not available or
     if the API call fails for any reason.
     """
+    # OpenAI is optional; if unavailable or not configured, return an empty list
     if not (openai and os.getenv("OPENAI_API_KEY")):
         return []
+    # Network calls are intentionally disabled in this project by default.
+    # Keep a safe no-op that returns an empty list to ensure deterministic behavior.
+    return []
 
 
 def _normalise_items(items: Iterable[str], max_items: int) -> list[str]:
@@ -112,18 +116,6 @@ def suggest_keyword_synonyms(keyword: str, max_items: int = 5) -> list[str]:
     if not suggestions:
         suggestions = _fallback_synonyms(keyword, max_items)
     return _normalise_items(suggestions, max_items)
-    try:  # pragma: no cover - network call is not tested
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=100,
-            n=1,
-        )
-        text = response.choices[0].message.get("content", "")
-        items = [w.strip() for w in text.splitlines() if w.strip()]
-        return items[:max_items]
-    except Exception:
-        return []
 
 def generate_ai_suggestions(
     base_word: str,
