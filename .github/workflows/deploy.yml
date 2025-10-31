@@ -15,7 +15,7 @@ env:
   DOCKER_IMAGE_TAG: ${{ github.sha }}
   DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY || format('ghcr.io/{0}', toLower(github.repository_owner)) }}
   CONTAINER_REGISTRY_HOST: ${{ secrets.DOCKER_REGISTRY_HOST || 'ghcr.io' }}
-  FRONTEND_BUILD_DIR: frontend/dist
+  FRONTEND_BUILD_DIR: web/dist
   FRONTEND_ASSET_VERSION: ${{ github.sha }}
   TERRAFORM_WORKING_DIR: infra/terraform
   DEPLOYMENT_METADATA_PATH: deployment-metadata.json
