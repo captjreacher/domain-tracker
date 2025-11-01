@@ -129,7 +129,7 @@ const mergeCredentials = <T extends Record<string, any>>(base: T | undefined, ov
   if (!base && !override) {
     return undefined;
   }
-  return pruneUndefined({ ...(base ?? {}), ...(override ?? {}) });
+  return pruneUndefined({ ...(base ?? {}), ...(override ?? {}) } as T);
 };
 
 const normaliseRegistrarCredentials = (

@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { FastifyRequest, FastifyReply, HookHandlerDoneFunction } from 'fastify';
 import jwt, { type JwtPayload, type VerifyOptions } from 'jsonwebtoken';
 
 import { getSupabaseAuthConfig, type SupabaseAuthConfig } from '../config/supabase';
@@ -35,7 +35,7 @@ export interface AuthContext {
   user: AuthenticatedUser;
 }
 
-export interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest extends FastifyRequest {
   auth?: AuthContext;
 }
 
@@ -117,21 +117,21 @@ function buildVerifyOptions(config: SupabaseAuthConfig): VerifyOptions {
 }
 
 export function authenticateRequest(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
+  request: AuthenticatedRequest,
+  reply: FastifyReply,
+  done: HookHandlerDoneFunction,
 ): void {
-  const header = req.headers.authorization;
+  const header = request.headers.authorization;
 
   if (!header) {
-    res.status(401).json({ error: 'Authorization header missing' });
+    reply.status(401).send({ error: 'Authorization header missing' });
     return;
   }
 
   const [scheme, token] = header.split(' ');
 
   if (!token || scheme.toLowerCase() !== 'bearer') {
-    res.status(401).json({ error: 'Authorization header must be a Bearer token' });
+    reply.status(401).send({ error: 'Authorization header must be a Bearer token' });
     return;
   }
 
@@ -141,13 +141,13 @@ export function authenticateRequest(
     const verifyOptions = buildVerifyOptions(config);
     payload = jwt.verify(token, config.jwtSecret, verifyOptions) as SupabaseJwtPayload;
   } catch (error) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    reply.status(401).send({ error: 'Invalid or expired token' });
     return;
   }
 
   const userId = typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : '';
   if (!userId) {
-    res.status(401).json({ error: 'Token payload missing subject identifier' });
+    reply.status(401).send({ error: 'Token payload missing subject identifier' });
     return;
   }
 
@@ -159,7 +159,7 @@ export function authenticateRequest(
 
   const { role, roleLevel } = extractRoleInformation(payload);
 
-  req.auth = {
+  request.auth = {
     token,
     payload,
     user: {
@@ -170,7 +170,7 @@ export function authenticateRequest(
     },
   };
 
-  next();
+  done();
 }
 
 export function requireRole(minimumRole: AuthenticatedUser['role'] | number) {
@@ -178,24 +178,24 @@ export function requireRole(minimumRole: AuthenticatedUser['role'] | number) {
     typeof minimumRole === 'number' ? minimumRole : DEFAULT_ROLE_LEVELS[minimumRole];
 
   return function requireRoleMiddleware(
-    req: AuthenticatedRequest,
-    res: Response,
-    next: NextFunction,
+    request: AuthenticatedRequest,
+    reply: FastifyReply,
+    done: HookHandlerDoneFunction,
   ): void {
-    if (!req.auth) {
-      res.status(401).json({ error: 'Authentication required' });
+    if (!request.auth) {
+      reply.status(401).send({ error: 'Authentication required' });
       return;
     }
 
-    if (req.auth.user.roleLevel < minimumLevel) {
-      res.status(403).json({ error: 'Insufficient role' });
+    if (request.auth.user.roleLevel < minimumLevel) {
+      reply.status(403).send({ error: 'Insufficient role' });
       return;
     }
 
-    next();
+    done();
   };
 }
 
-export function getUserRole(req: AuthenticatedRequest): AuthenticatedUser['role'] {
-  return req.auth?.user.role ?? 'user';
+export function getUserRole(request: AuthenticatedRequest): AuthenticatedUser['role'] {
+  return request.auth?.user.role ?? 'user';
 }

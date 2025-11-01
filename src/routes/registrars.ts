@@ -1,21 +1,21 @@
-import { Router } from 'express';
+import type { FastifyPluginAsync } from 'fastify';
 
 import { determineRegistrarAccess, loadAppConfig } from '../config/appConfig';
 import type { AuthenticatedRequest } from '../middleware/auth';
 import { getUserRole } from '../middleware/auth';
 
-const router = Router();
+const registrarsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.get('/', async (request: AuthenticatedRequest, reply) => {
+    const config = loadAppConfig();
+    const role = getUserRole(request);
+    const registrarAccess = determineRegistrarAccess(role, config);
 
-router.get('/', (req: AuthenticatedRequest, res) => {
-  const config = loadAppConfig();
-  const role = getUserRole(req);
-  const registrarAccess = determineRegistrarAccess(role, config);
-
-  res.json({
-    values: registrarAccess.values,
-    state: registrarAccess.state,
-    default: registrarAccess.defaultValue,
+    reply.send({
+      values: registrarAccess.values,
+      state: registrarAccess.state,
+      default: registrarAccess.defaultValue,
+    });
   });
-});
+};
 
-export default router;
+export default registrarsRoutes;
