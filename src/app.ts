@@ -1,16 +1,28 @@
-import express from 'express';
+import Fastify from 'fastify';
+import { ZodTypeProvider } from 'fastify-type-provider-zod';
 
 import { authenticateRequest, requireRole } from './middleware/auth';
-import registrarsRouter from './routes/registrars';
+import registrarsRoutes from './routes/registrars';
+import configRoutes from './routes/config';
+import domainsRoutes from './routes/domains';
+import healthRoutes from './routes/health';
+import notificationsRoutes from './routes/notifications';
+import suggestionsRoutes from './routes/suggestions';
 
-const app = express();
+const app = Fastify({
+  logger: true,
+}).withTypeProvider<ZodTypeProvider>();
 
-app.use(express.json());
+app.register(configRoutes);
+app.register(domainsRoutes);
+app.register(healthRoutes);
+app.register(notificationsRoutes);
+app.register(suggestionsRoutes);
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
+app.register(async (instance) => {
+  instance.addHook('preHandler', authenticateRequest);
+  instance.addHook('preHandler', requireRole('user'));
+  instance.register(registrarsRoutes, { prefix: '/api/registrars' });
 });
-
-app.use('/api/registrars', authenticateRequest, requireRole('user'), registrarsRouter);
 
 export default app;
