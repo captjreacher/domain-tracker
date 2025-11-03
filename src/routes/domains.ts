@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyPluginOptions } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import { check_domain, type CheckDomainYield } from "../services/domains";
 
 interface DomainCheckBody {
@@ -21,9 +21,9 @@ interface DomainCheckBody {
   pending_delete?: boolean;
 }
 
-const domainsRoutes = async (fastify: FastifyInstance, _opts: FastifyPluginOptions): Promise<void> => {
-  fastify.post("/domains/check", async (request, reply) => {
-    const body = request.body as DomainCheckBody;
+const domainsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Body: DomainCheckBody }>("/domains/check", async (request, reply) => {
+    const body = request.body;
     const prefixes = body.prefixes ?? "";
     const suffixes = body.suffixes ?? "";
     const extensions = body.extensions ?? "com,net,org";

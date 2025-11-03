@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyPluginOptions } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import {
   cancel_scheduled_tasks,
   check_domain,
@@ -17,15 +17,15 @@ interface CheckBody {
   name: string;
 }
 
-const notificationsRoutes = async (fastify: FastifyInstance, _opts: FastifyPluginOptions): Promise<void> => {
-  fastify.post("/notifications/send", async (request, reply) => {
-    const body = request.body as SendBody;
+const notificationsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Body: SendBody }>("/notifications/send", async (request, reply) => {
+    const body = request.body;
     const success = await send_email(body.receiver_email, body.subject, body.results);
     return reply.send({ success });
   });
 
-  fastify.post("/notifications/check", async (request, reply) => {
-    const body = request.body as CheckBody;
+  fastify.post<{ Body: CheckBody }>("/notifications/check", async (request, reply) => {
+    const body = request.body;
     const results = await check_domain(body.name);
     return reply.send({ results });
   });

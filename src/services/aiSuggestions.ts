@@ -55,7 +55,7 @@ async function _call_openai(prompt: string, max_items: number): Promise<string[]
     const text = response.choices?.[0]?.message?.content ?? "";
     const items = text
       .split(/\r?\n/)
-      .map((line) => line.trim())
+      .map((line: string) => line.trim())
       .filter(Boolean);
     return items.slice(0, max_items);
   } catch (error) {
