@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyPluginOptions } from "fastify";
+import type { FastifyPluginAsync } from "fastify";
 import {
   generate_ai_suggestions,
   suggest_keyword_synonyms,
@@ -19,27 +19,27 @@ interface GenerateBody {
   extensions?: string[] | null;
 }
 
-const suggestionsRoutes = async (fastify: FastifyInstance, _opts: FastifyPluginOptions): Promise<void> => {
-  fastify.post("/suggestions/prefixes", async (request, reply) => {
-    const body = request.body as SuggestBody;
+const suggestionsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.post<{ Body: SuggestBody }>("/suggestions/prefixes", async (request, reply) => {
+    const body = request.body;
     const prefixes = await suggest_prefixes(body.keyword, body.max_items ?? 5);
     return reply.send({ prefixes });
   });
 
-  fastify.post("/suggestions/suffixes", async (request, reply) => {
-    const body = request.body as SuggestBody;
+  fastify.post<{ Body: SuggestBody }>("/suggestions/suffixes", async (request, reply) => {
+    const body = request.body;
     const suffixes = await suggest_suffixes(body.keyword, body.max_items ?? 5);
     return reply.send({ suffixes });
   });
 
-  fastify.post("/suggestions/synonyms", async (request, reply) => {
-    const body = request.body as SuggestBody;
+  fastify.post<{ Body: SuggestBody }>("/suggestions/synonyms", async (request, reply) => {
+    const body = request.body;
     const synonyms = await suggest_keyword_synonyms(body.keyword, body.max_items ?? 5);
     return reply.send({ synonyms });
   });
 
-  fastify.post("/suggestions/domains", async (request, reply) => {
-    const body = request.body as GenerateBody;
+  fastify.post<{ Body: GenerateBody }>("/suggestions/domains", async (request, reply) => {
+    const body = request.body;
     const suggestions = await generate_ai_suggestions(
       body.base_word,
       body.max_suggestions ?? 10,

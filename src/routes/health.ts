@@ -1,6 +1,11 @@
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { type ZodTypeProvider } from 'fastify-type-provider-zod';
-import { healthQuerySchema, healthResponseSchema, type HealthQuery } from '../validation/health';
+import {
+  healthQuerySchema,
+  healthResponseSchema,
+  type HealthQuery,
+  type HealthResponse
+} from '../validation/health';
 
 const healthRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -15,9 +20,11 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
     },
-    async (request) => {
-      const { detailed } = request.query as HealthQuery;
-      const response = {
+    async (
+      request: FastifyRequest<{ Querystring: HealthQuery }>,
+    ): Promise<HealthResponse> => {
+      const { detailed } = request.query;
+      const response: HealthResponse = {
         status: 'ok' as const,
         detailed,
         timestamp: new Date().toISOString(),

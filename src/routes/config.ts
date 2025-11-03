@@ -1,12 +1,13 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { type ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   getConfigQuerySchema,
   getConfigResponseSchema,
   configSchema,
-  type GetConfigQuery
+  type GetConfigQuery,
+  type GetConfigResponse
 } from '../validation/config';
 
 const CONFIG_FILENAME = 'config.json';
@@ -70,8 +71,10 @@ const configRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
     },
-    async (request) => {
-      const { redactSecrets } = request.query as GetConfigQuery;
+    async (
+      request: FastifyRequest<{ Querystring: GetConfigQuery }>,
+    ): Promise<GetConfigResponse> => {
+      const { redactSecrets } = request.query;
       const configPath = path.join(process.cwd(), CONFIG_FILENAME);
       const [raw, stats] = await Promise.all([
         fs.readFile(configPath, 'utf-8'),
@@ -90,7 +93,7 @@ const configRoutes: FastifyPluginAsync = async (fastify) => {
           source: 'file' as const,
           lastModified: stats ? stats.mtime.toISOString() : undefined
         }
-      };
+      } satisfies GetConfigResponse;
     }
   );
 };
