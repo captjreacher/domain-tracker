@@ -1,9 +1,6 @@
 import { create } from 'zustand';
 
-const getInitialTheme = () => {
-  if (typeof window === "undefined") {
-    return 'dark';
-  }
+type ThemePreference = 'light' | 'dark';
 
 type UIStoreState = {
   isSidebarOpen: boolean;
