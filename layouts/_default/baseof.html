@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ .Title }}</title>
+  {{ partial "head" . }}
+</head>
+<body>
+  {{ partial "header" . }}
+
+  <!-- main content -->
+  {{ block "main" . }}{{ end }}
+
+  {{ partial "footer" . }}
+
+  <!-- Place the single MailerLite embed here (only one instance in the whole codebase).
+       Replace the placeholder below with your actual MailerLite embed code if needed. -->
+  {{/* MailerLite single embed - keep only one copy of this script in the site */}}
+  <script>
+    // MailerLite embed placeholder — replace with your official embed script.
+    // Example structure (do not duplicate elsewhere):
+    (function(m,a,i,l,e,r){
+      m['MailerLiteObject']=e;function f(){var c={}; /* embed code removed for brevity */ }
+      var s = a.createElement(i); s.async = true; s.src = 'https://static.mailerlite.com/js/universal.js';
+      var x = a.getElementsByTagName(i)[0]; x.parentNode.insertBefore(s, x);
+    })(window, document, 'script', 'ml', 'ml_widget');
+  </script>
+
+</body>
+</html>
