@@ -1,24 +1,35 @@
 @echo off
-REM Launch helper: defaults to the new web app but preserves an option to run the legacy desktop app.
-echo DotcomSeekr - Launch options:
-echo 1) Web (recommended) - React + Vite (web/)
-echo 2) Legacy desktop (Python GUI)
-set /p CHOICE="Choose 1 or 2 (default 1): "
-if "%CHOICE%"=="" set CHOICE=1
-if "%CHOICE%"=="1" (
-    cd web
-    if not exist node_modules (
-        set /p INSTALLWEB="Install Node dependencies (web)? (y/N): "
-        if /I "%INSTALLWEB%"=="y" npm install
+setlocal enableextensions
+
+REM Automatically start the web experience and bypass the legacy desktop app.
+set "SCRIPT_DIR=%~dp0"
+if "%SCRIPT_DIR%"=="" set "SCRIPT_DIR=."
+
+if not exist "%SCRIPT_DIR%web" (
+    echo [ERROR] The web directory was not found next to start_dev.bat.
+    exit /b 1
+)
+
+pushd "%SCRIPT_DIR%web" >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Failed to change into the web directory.
+    exit /b 1
+)
+
+if not exist node_modules ( 
+    echo Installing web dependencies...
+    call npm install
+    if errorlevel 1 (
+        echo [ERROR] npm install failed.
+        popd >nul
+        exit /b 1
     )
-    npm run dev
-    exit /b
 )
-if "%CHOICE%"=="2" (
-    set /p INSTALLPY="Install Python dependencies with pip? (y/N): "
-    if /I "%INSTALLPY%"=="y" pip install -r requirements.txt
-    python dotcomseekr_gui.py
-    exit /b
-)
-echo Invalid choice. Exiting.
-exit /b
+
+echo Starting the Vite development server...
+call npm run dev
+set "EXIT_CODE=%errorlevel%"
+
+popd >nul
+
+exit /b %EXIT_CODE%
