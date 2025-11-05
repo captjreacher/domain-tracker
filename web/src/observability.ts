@@ -1,18 +1,48 @@
-const Sentry = require('@sentry/browser');
-const { WebTracerProvider } = require('@opentelemetry/sdk-trace-web');
-const { BatchSpanProcessor } = require('@opentelemetry/sdk-trace-base');
-const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
-const { ZoneContextManager } = require('@opentelemetry/context-zone-peer-dep');
-const { registerInstrumentations } = require('@opentelemetry/instrumentation');
-const { getWebAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-web');
-const { Resource } = require('@opentelemetry/resources');
-const { SemanticResourceAttributes } = require('@opentelemetry/semantic-conventions');
+import * as Sentry from '@sentry/browser';
+import { WebTracerProvider } from '@opentelemetry/sdk-trace-web';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { ZoneContextManager } from '@opentelemetry/context-zone-peer-dep';
+import { registerInstrumentations } from '@opentelemetry/instrumentation';
+import { getWebAutoInstrumentations } from '@opentelemetry/auto-instrumentations-web';
+import { Resource } from '@opentelemetry/resources';
+import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions';
+
+export type SentryInitOptions = {
+  dsn?: string;
+  environment?: string;
+  release?: string;
+  tracesSampleRate?: number;
+  integrations?: unknown[];
+  service?: string;
+  region?: string;
+};
+
+export type TelemetryOptions = {
+  serviceName?: string;
+  environment?: string;
+  otlpEndpoint?: string;
+  headers?: Record<string, string>;
+  propagateTraceHeaderCorsUrls?: RegExp | RegExp[] | string[];
+};
+
+export type ObservabilityOptions = {
+  sentry?: SentryInitOptions;
+  telemetry?: TelemetryOptions;
+};
+
+export type ShutdownTelemetry = () => Promise<void>;
+
+export type ObservabilityHandle = {
+  sentry: typeof Sentry;
+  telemetryProvider: WebTracerProvider | undefined;
+};
 
 let sentryInitialized = false;
-let provider;
+let provider: WebTracerProvider | undefined;
 let telemetryStarted = false;
 
-function initSentry(options = {}) {
+function initSentry(options: SentryInitOptions = {}): typeof Sentry {
   if (sentryInitialized) {
     return Sentry;
   }
@@ -32,9 +62,7 @@ function initSentry(options = {}) {
     tracesSampleRate:
       typeof options.tracesSampleRate === 'number'
         ? options.tracesSampleRate
-        : Number.parseFloat(
-            (typeof window !== 'undefined' && window.__SENTRY_TRACES_SAMPLE_RATE__) || '0.1'
-          ),
+        : Number.parseFloat((typeof window !== 'undefined' && window.__SENTRY_TRACES_SAMPLE_RATE__) || '0.1'),
     integrations: options.integrations || [],
   });
 
@@ -47,11 +75,11 @@ function initSentry(options = {}) {
   return Sentry;
 }
 
-function buildHeaders(rawHeaders) {
+function buildHeaders(rawHeaders?: Record<string, unknown>): Record<string, string> {
   if (!rawHeaders) {
     return {};
   }
-  return Object.entries(rawHeaders).reduce((acc, [key, value]) => {
+  return Object.entries(rawHeaders).reduce<Record<string, string>>((acc, [key, value]) => {
     if (value !== undefined && value !== null) {
       acc[key] = String(value);
     }
@@ -59,7 +87,7 @@ function buildHeaders(rawHeaders) {
   }, {});
 }
 
-function initBrowserTelemetry(options = {}) {
+function initBrowserTelemetry(options: TelemetryOptions = {}): WebTracerProvider | undefined {
   if (telemetryStarted) {
     return provider;
   }
@@ -72,7 +100,10 @@ function initBrowserTelemetry(options = {}) {
   provider = new WebTracerProvider({ resource });
 
   const exporter = new OTLPTraceExporter({
-    url: options.otlpEndpoint || (typeof window !== 'undefined' && window.__OTEL_EXPORTER_OTLP_TRACES_ENDPOINT__) || '/v1/traces',
+    url:
+      options.otlpEndpoint ||
+      (typeof window !== 'undefined' && window.__OTEL_EXPORTER_OTLP_TRACES_ENDPOINT__) ||
+      '/v1/traces',
     headers: buildHeaders(options.headers || (typeof window !== 'undefined' && window.__OTEL_EXPORTER_OTLP_HEADERS__)),
   });
 
@@ -100,14 +131,14 @@ function initBrowserTelemetry(options = {}) {
   return provider;
 }
 
-async function shutdownTelemetry() {
+const shutdownTelemetry: ShutdownTelemetry = async () => {
   if (provider && telemetryStarted) {
     await provider.shutdown();
     telemetryStarted = false;
   }
-}
+};
 
-function initObservability(options = {}) {
+function initObservability(options: ObservabilityOptions = {}): ObservabilityHandle {
   initSentry(options.sentry || {});
   initBrowserTelemetry(options.telemetry || {});
   return {
@@ -116,7 +147,7 @@ function initObservability(options = {}) {
   };
 }
 
-module.exports = {
+export {
   initSentry,
   initBrowserTelemetry,
   shutdownTelemetry,
