@@ -175,3 +175,7 @@ dotcomseekr_installer.zip
 
 # Node
 node_modules/
+
+# Allow tracking of the web client libraries
+!web/src/lib/
+!web/src/lib/**
