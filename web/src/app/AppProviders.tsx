@@ -23,7 +23,7 @@ const ReactQueryDevtoolsLoader = (): JSX.Element | null => {
 
     let isMounted = true;
 
-    import('@tanstack/react-query-devtools')
+    import(/* @vite-ignore */ '@tanstack/react-query-devtools')
       .then(({ ReactQueryDevtools }) => {
         if (isMounted) {
           setDevtools(() => ReactQueryDevtools as ComponentType<ReactQueryDevtoolsProps>);
