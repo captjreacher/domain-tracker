@@ -3,11 +3,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '../features/auth/AuthProvider';
-import type { ComponentProps, ComponentType } from 'react';
+import type { ComponentType } from 'react';
 
-type ReactQueryDevtoolsModule = typeof import('@tanstack/react-query-devtools');
-type ReactQueryDevtoolsComponent = ReactQueryDevtoolsModule['ReactQueryDevtools'];
-type ReactQueryDevtoolsProps = ComponentProps<ReactQueryDevtoolsComponent>;
+type DevtoolsPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+type ReactQueryDevtoolsProps = {
+  initialIsOpen?: boolean;
+  position?: DevtoolsPosition;
+};
 
 const ReactQueryDevtoolsLoader = (): JSX.Element | null => {
   const [Devtools, setDevtools] = useState<ComponentType<ReactQueryDevtoolsProps> | null>(
@@ -21,13 +23,13 @@ const ReactQueryDevtoolsLoader = (): JSX.Element | null => {
 
     let isMounted = true;
 
-    import('@tanstack/react-query-devtools')
-      .then((module: ReactQueryDevtoolsModule) => {
+    import(/* @vite-ignore */ '@tanstack/react-query-devtools')
+      .then(({ ReactQueryDevtools }) => {
         if (isMounted) {
-          setDevtools(() => module.ReactQueryDevtools);
+          setDevtools(() => ReactQueryDevtools as ComponentType<ReactQueryDevtoolsProps>);
         }
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         console.warn('Failed to load React Query Devtools.', error);
       });
 
