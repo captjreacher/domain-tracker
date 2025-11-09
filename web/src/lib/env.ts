@@ -25,9 +25,15 @@ const resolveEnvValue = <K extends keyof RawEnv>(key: K): string => {
   return fallback[key] ?? '';
 };
 
-export const env = {
+const resolvedEnv = {
   supabaseUrl: resolveEnvValue('VITE_SUPABASE_URL'),
   supabaseAnonKey: resolveEnvValue('VITE_SUPABASE_ANON_KEY'),
   apiBaseUrl: resolveEnvValue('VITE_API_BASE_URL'),
   stripePublicKey: resolveEnvValue('VITE_STRIPE_PUBLIC_KEY'),
+} as const;
+
+export const env = {
+  ...resolvedEnv,
+  isSupabaseConfigured:
+    resolvedEnv.supabaseUrl.trim().length > 0 && resolvedEnv.supabaseAnonKey.trim().length > 0,
 } as const;

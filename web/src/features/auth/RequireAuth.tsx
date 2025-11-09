@@ -1,9 +1,14 @@
 import { PropsWithChildren } from 'react';
 import { useAuthContext } from './useAuthContext';
 import { AuthDialog } from './components/AuthDialog';
+import { MissingSupabaseConfig } from './components/MissingSupabaseConfig';
 
 export const RequireAuth = ({ children }: PropsWithChildren): JSX.Element => {
-  const { session, loading } = useAuthContext();
+  const { session, loading, supabaseConfigured } = useAuthContext();
+
+  if (!supabaseConfigured) {
+    return <MissingSupabaseConfig />;
+  }
 
   if (loading) {
     return (
