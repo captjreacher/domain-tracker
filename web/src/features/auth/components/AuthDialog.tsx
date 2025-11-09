@@ -11,6 +11,10 @@ export const AuthDialog = (): JSX.Element => {
     setMounted(true);
   }, []);
 
+  if (!supabaseClient) {
+    return null;
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-white to-slate-200 p-6 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-xl transition dark:border-slate-800 dark:bg-slate-900">

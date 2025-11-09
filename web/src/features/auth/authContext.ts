@@ -5,6 +5,12 @@ export type AuthContextValue = {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  supabaseConfigured: boolean;
 };
 
-export const AuthContext = createContext<AuthContextValue>({ session: null, user: null, loading: true });
+export const AuthContext = createContext<AuthContextValue>({
+  session: null,
+  user: null,
+  loading: true,
+  supabaseConfigured: true,
+});
