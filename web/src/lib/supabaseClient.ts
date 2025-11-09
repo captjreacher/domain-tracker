@@ -1,11 +1,21 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from './env';
 
 const shouldPersistSession = typeof window !== 'undefined';
 
-export const supabaseClient = createClient(env.supabaseUrl, env.supabaseAnonKey, {
-  auth: {
-    persistSession: shouldPersistSession,
-    autoRefreshToken: shouldPersistSession,
-  },
-});
+let client: SupabaseClient | null = null;
+
+if (env.isSupabaseConfigured) {
+  client = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+    auth: {
+      persistSession: shouldPersistSession,
+      autoRefreshToken: shouldPersistSession,
+    },
+  });
+} else if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+  console.warn(
+    'Supabase credentials are not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable authentication.',
+  );
+}
+
+export const supabaseClient = client;

@@ -5,11 +5,19 @@ import { authStore } from '../../lib/authStore';
 import { AuthContext, type AuthContextValue } from './authContext';
 
 export const AuthProvider = ({ children }: PropsWithChildren): JSX.Element => {
+  const hasSupabaseClient = supabaseClient !== null;
   const [session, setSession] = useState<Session | null>(authStore.getState().session);
   const [user, setUser] = useState<User | null>(authStore.getState().user ?? null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasSupabaseClient);
 
   useEffect(() => {
+    if (!supabaseClient) {
+      setSession(null);
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
     let mounted = true;
 
     supabaseClient.auth.getSession().then(({ data }) => {
@@ -35,8 +43,8 @@ export const AuthProvider = ({ children }: PropsWithChildren): JSX.Element => {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ session, user, loading }),
-    [loading, session, user],
+    () => ({ session, user, loading, supabaseConfigured: hasSupabaseClient }),
+    [hasSupabaseClient, loading, session, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
