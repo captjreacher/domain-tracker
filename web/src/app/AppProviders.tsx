@@ -1,7 +1,9 @@
 import React, { PropsWithChildren, useMemo } from "react";
 import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "../features/auth/AuthProvider";
+import { queryClient } from "./queryClient";
 
 // Dynamically import ReactQueryDevtools
 const isDevelopment = import.meta.env.DEV;
@@ -28,16 +30,18 @@ export const AppProviders = ({ children }: PropsWithChildren): JSX.Element => {
   );
 
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        {children}
-        <Toaster {...toasterOptions} />
-        {isDevelopment && (
-          <React.Suspense fallback={null}>
-            <ReactQueryDevtools initialIsOpen={false} />
-          </React.Suspense>
-        )}
-      </AuthProvider>
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AuthProvider>
+          {children}
+          <Toaster {...toasterOptions} />
+          {isDevelopment && (
+            <React.Suspense fallback={null}>
+              <ReactQueryDevtools initialIsOpen={false} />
+            </React.Suspense>
+          )}
+        </AuthProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 };
