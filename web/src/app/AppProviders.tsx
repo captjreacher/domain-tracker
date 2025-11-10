@@ -1,33 +1,32 @@
-import React, { PropsWithChildren, useMemo, useState } from "react";
+import React, { PropsWithChildren, useMemo } from "react";
 import { BrowserRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "../features/auth/AuthProvider";
+import { queryClient } from "./queryClient";
 
 // Dynamically import ReactQueryDevtools
-const ReactQueryDevtools =
-  process.env.NODE_ENV === "development"
-    ? React.lazy(() =>
-        import("@tanstack/react-query-devtools").then((module) => ({
-          default: module.ReactQueryDevtools,
-        }))
-      )
-    : () => null; // Render nothing in production
+const isDevelopment = import.meta.env.DEV;
+
+const ReactQueryDevtoolsLazy = React.lazy(() =>
+  import("@tanstack/react-query-devtools").then((module) => ({
+    default: module.ReactQueryDevtools,
+  }))
+);
+
+const Devtools = (): JSX.Element | null => {
+  if (!isDevelopment) {
+    return null;
+  }
+
+  return (
+    <React.Suspense fallback={null}>
+      <ReactQueryDevtoolsLazy initialIsOpen={false} client={queryClient} />
+    </React.Suspense>
+  );
+};
 
 export const AppProviders = ({ children }: PropsWithChildren): JSX.Element => {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 1000 * 60,
-            refetchOnWindowFocus: false,
-            retry: 1,
-          },
-        },
-      })
-  );
-
   const toasterOptions = useMemo(
     () => ({
       position: "top-right" as const,
@@ -40,18 +39,14 @@ export const AppProviders = ({ children }: PropsWithChildren): JSX.Element => {
   );
 
   return (
-    <BrowserRouter>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
         <AuthProvider>
           {children}
           <Toaster {...toasterOptions} />
-          {process.env.NODE_ENV === "development" && (
-            <React.Suspense fallback={null}>
-              <ReactQueryDevtools initialIsOpen={false} />
-            </React.Suspense>
-          )}
+          <Devtools />
         </AuthProvider>
-      </QueryClientProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 };
