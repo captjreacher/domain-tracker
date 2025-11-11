@@ -14,7 +14,7 @@ if (env.isSupabaseConfigured) {
   });
 } else if (typeof console !== 'undefined' && typeof console.warn === 'function') {
   console.warn(
-    'Supabase credentials are not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable authentication.',
+    'Supabase credentials are not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable authentication. Placeholder values such as https://your-project.supabase.co are ignored.',
   );
 }
 

@@ -1,4 +1,4 @@
-type RawEnv = {
+export type RawEnv = {
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_ANON_KEY?: string;
   VITE_API_BASE_URL?: string;
@@ -17,6 +17,47 @@ const fallback = {
   VITE_STRIPE_PUBLIC_KEY: '',
 } satisfies Required<RawEnv>;
 
+const PLACEHOLDER_SUPABASE_URLS = new Set([
+  'https://your-project.supabase.co',
+  'https://project.supabase.co',
+  'your-project.supabase.co',
+  'project.supabase.co',
+]);
+
+const PLACEHOLDER_SUPABASE_KEYS = new Set([
+  'supabase-anon-key',
+  'your-supabase-anon-key',
+  'your-anon-key',
+  'anon-key',
+]);
+
+const sanitizeSupabaseUrl = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const normalized = trimmed.toLowerCase();
+  if (PLACEHOLDER_SUPABASE_URLS.has(normalized)) {
+    return '';
+  }
+
+  return trimmed;
+};
+
+const sanitizeSupabaseAnonKey = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  if (PLACEHOLDER_SUPABASE_KEYS.has(trimmed.toLowerCase())) {
+    return '';
+  }
+
+  return trimmed;
+};
+
 const resolveEnvValue = <K extends keyof RawEnv>(key: K): string => {
   const value = rawEnv[key];
   if (value && typeof value === 'string') {
@@ -26,10 +67,10 @@ const resolveEnvValue = <K extends keyof RawEnv>(key: K): string => {
 };
 
 const resolvedEnv = {
-  supabaseUrl: resolveEnvValue('VITE_SUPABASE_URL'),
-  supabaseAnonKey: resolveEnvValue('VITE_SUPABASE_ANON_KEY'),
-  apiBaseUrl: resolveEnvValue('VITE_API_BASE_URL'),
-  stripePublicKey: resolveEnvValue('VITE_STRIPE_PUBLIC_KEY'),
+  supabaseUrl: sanitizeSupabaseUrl(resolveEnvValue('VITE_SUPABASE_URL')),
+  supabaseAnonKey: sanitizeSupabaseAnonKey(resolveEnvValue('VITE_SUPABASE_ANON_KEY')),
+  apiBaseUrl: resolveEnvValue('VITE_API_BASE_URL').trim() || fallback.VITE_API_BASE_URL,
+  stripePublicKey: resolveEnvValue('VITE_STRIPE_PUBLIC_KEY').trim(),
 } as const;
 
 export const env = {

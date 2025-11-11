@@ -58,6 +58,36 @@ let cachedConfig: AppConfig | null = null;
 let loadPromise: Promise<AppConfig> | null = null;
 let cachedSupabaseClient: SupabaseClient | null = null;
 
+const PLACEHOLDER_SUPABASE_URLS = new Set([
+  'https://your-project.supabase.co',
+  'https://project.supabase.co',
+  'your-project.supabase.co',
+  'project.supabase.co',
+]);
+
+const PLACEHOLDER_SUPABASE_KEYS = new Set([
+  'supabase-anon-key',
+  'your-supabase-anon-key',
+  'your-anon-key',
+  'anon-key',
+]);
+
+const isPlaceholderSupabaseUrl = (value: string | undefined): boolean => {
+  if (!value) {
+    return false;
+  }
+
+  return PLACEHOLDER_SUPABASE_URLS.has(value.trim().toLowerCase());
+};
+
+const isPlaceholderSupabaseKey = (value: string | undefined): boolean => {
+  if (!value) {
+    return false;
+  }
+
+  return PLACEHOLDER_SUPABASE_KEYS.has(value.trim().toLowerCase());
+};
+
 const REMOTE_TABLE = process.env.CONFIG_REMOTE_TABLE ?? 'configuration';
 const REMOTE_KEY_COLUMN = process.env.CONFIG_REMOTE_KEY_COLUMN ?? 'key';
 const REMOTE_VALUE_COLUMN = process.env.CONFIG_REMOTE_VALUE_COLUMN ?? 'value';
@@ -66,7 +96,7 @@ function getSupabaseClient(): SupabaseClient | null {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_ANON_KEY;
 
-  if (!url || !key) {
+  if (!url || !key || isPlaceholderSupabaseUrl(url) || isPlaceholderSupabaseKey(key)) {
     return null;
   }
 
