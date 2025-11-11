@@ -8,14 +8,23 @@ import { queryClient } from "./queryClient";
 // Dynamically import ReactQueryDevtools
 const isDevelopment = import.meta.env.DEV;
 
-const ReactQueryDevtools =
-  isDevelopment
-    ? React.lazy(() =>
-        import("@tanstack/react-query-devtools").then((module) => ({
-          default: module.ReactQueryDevtools,
-        }))
-      )
-    : () => null; // Render nothing in production
+const ReactQueryDevtoolsLazy = React.lazy(() =>
+  import("@tanstack/react-query-devtools").then((module) => ({
+    default: module.ReactQueryDevtools,
+  }))
+);
+
+const Devtools = (): JSX.Element | null => {
+  if (!isDevelopment) {
+    return null;
+  }
+
+  return (
+    <React.Suspense fallback={null}>
+      <ReactQueryDevtoolsLazy initialIsOpen={false} client={queryClient} />
+    </React.Suspense>
+  );
+};
 
 export const AppProviders = ({ children }: PropsWithChildren): JSX.Element => {
   const toasterOptions = useMemo(
@@ -35,11 +44,7 @@ export const AppProviders = ({ children }: PropsWithChildren): JSX.Element => {
         <AuthProvider>
           {children}
           <Toaster {...toasterOptions} />
-          {isDevelopment && (
-            <React.Suspense fallback={null}>
-              <ReactQueryDevtools initialIsOpen={false} />
-            </React.Suspense>
-          )}
+          <Devtools />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
