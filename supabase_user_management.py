@@ -72,6 +72,10 @@ class SupabaseUserManager:
             {"email": email, "password": password}
         )
 
+    def reset_password(self, email: str) -> Any:
+        """Send a password reset email to the user."""
+        return self.client.auth.api.reset_password_for_email(email)
+
     # ------------------------------------------------------------------
     # Profile & preference helpers
     # ------------------------------------------------------------------
