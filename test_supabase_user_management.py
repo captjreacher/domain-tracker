@@ -49,6 +49,16 @@ class TestSupabaseUserManager(unittest.TestCase):
         self.assertTrue(manager.has_min_role("123", 1))
         self.assertFalse(manager.has_min_role("123", 3))
 
+    @patch("supabase_user_management.create_client")
+    def test_reset_password(self, mock_create_client):
+        """Ensure reset_password calls the correct Supabase method."""
+        mock_client = MagicMock()
+        mock_create_client.return_value = mock_client
+        manager = SupabaseUserManager("http://example.com", "anon")
+
+        manager.reset_password("user@example.com")
+        mock_client.auth.api.reset_password_for_email.assert_called_with("user@example.com")
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

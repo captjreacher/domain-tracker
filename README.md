@@ -173,6 +173,33 @@ DotcomSeekr can perform live domain availability checks using the Namecheap API.
 
 (Note: `email_sender.py` was an earlier script whose relevant functions have been integrated into `backend_logic.py` or are no longer primary to the application's direct execution.)
 
+## Database Setup
+
+Before running the application for the first time, you need to set up the database schema and seed it with an initial user. A script is provided to automate this process.
+
+**Prerequisites:**
+
+*   Ensure you have `psql` (the PostgreSQL command-line client) installed and in your system's PATH.
+*   Set the following environment variables. You can create a `.env` file in the root of the project to store these values:
+    *   `DATABASE_URL`: The connection string for your PostgreSQL database.
+    *   `SUPABASE_URL`: The URL for your Supabase project.
+    *   `SUPABASE_ANON_KEY`: The anonymous key for your Supabase project.
+
+**Running the setup script:**
+
+From the root of the project, run the following command:
+
+```bash
+bash scripts/setup_database.sh
+```
+
+This script will:
+
+1.  Apply the database schema from `infra/schema.sql`.
+2.  Seed the database with an initial user by running `scripts/seed.py`.
+
+**Note:** The seeded user (`mike@mikerobinson.co.nz`) will have a password reset triggered immediately after creation. An email will be sent to this address, and the user must set a new password before they can log in.
+
 ## User Management (Supabase)
 
 The project includes an optional Supabase-backed user-management helper in
